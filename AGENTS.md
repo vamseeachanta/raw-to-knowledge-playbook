@@ -1,7 +1,31 @@
 # raw-to-knowledge-playbook
 
-Contract: https://github.com/vamseeachanta/workspace-hub/blob/main/AGENTS.md (the hub repo may not be cloned beside this one; read it at that URL). Minimum rules apply regardless: branch → PR → merge; never push to or rewrite main; never bypass hooks; tests before implementation; no secrets in code.
+## Purpose
+Teach a reproducible method for turning source archives into verified, citable, searchable knowledge.
 
-PUBLIC methodology repo: raw archives → verified, citable, LLM-queryable knowledge.
-- Public surface: never add client data, private paths, or original PDFs or whole sections of licensed standards; cited quotes are allowed (maintainer ruling 28 Oct 2026); respect .public-surface-safety.json.
-- Routing: README.md, QUICKSTART.md, CONTRIBUTING.md, docs/, skills/.
+## Scope
+Keep extraction methods, verification rules, templates and safe worked examples here.
+Raw archives, restricted indexes and project-specific outputs stay with the source owner.
+Record provenance and distinguish a verified result from an unreviewed extraction.
+
+## Start
+Follow `QUICKSTART.md` and `CONTRIBUTING.md`. Use `README.md` for navigation,
+`skills/` for procedures, `examples/` for demonstrations and `scripts/` for validators.
+
+## Verify
+From the root with Python 3 and PyYAML, run
+
+```sh
+python3 skills/validate_skill.py
+python3 scripts/security/public_surface_safety_scan.py --all-tracked-public-surfaces
+python3 -m unittest discover -s tests
+```
+
+Check the corresponding example and artifact validations in `.github/workflows/validate.yml`
+when changing a workflow or schema.
+
+## Publication
+Public. Apply `.public-surface-safety.json` to examples, artifacts, documentation
+and Pages. Use synthetic or cleared public sources. Never include private paths,
+client data, secrets, original licensed PDFs or whole sections of standards.
+Use only permissible short quotations with citations. Review generated output before release.
