@@ -171,6 +171,32 @@ models are CC-BY-NC and cannot ship.
 > and **re-verify decision-critical facts (licenses) firsthand**. Never adopt a
 > license from a rate-limited verifier's abstain.
 
+## Lane 9 — Solver input and output files (doc 10)
+
+Licenses and releases checked 2026-12-18. "Deck" is an input file.
+
+| Tool | License | Verdict | Why |
+|---|---|---|---|
+| **pyNastran** | BSD-style (GitHub shows no standard label; read the file) | **ADOPT** | Reads and writes Nastran decks and results in pure Python. Last tagged release is 1.4.1 (2024-03); the main branch is active. Its two documentation pages list 406 and 427 cards |
+| **meshio** | MIT | ADOPT for meshes only | Reads and writes mesh content of Abaqus, Nastran and many other formats. Does not carry loads, materials or steps. Last release 2024-01 |
+| **ansys-mapdl-reader** | MIT | EVALUATE | Reads archive decks and binary results without a running solver; its README calls it legacy |
+| **PyMAPDL** | MIT | Run step only | Talks to a running solver, so it is not a license-free reader |
+| **PyDYNA** | MIT | EVALUATE | Creates LS-DYNA keyword files. Reading an existing deck is not stated |
+| **lasso-python** | BSD-3 | EVALUATE | LS-DYNA results only |
+| **Capytaine** | Apache-2.0 | **ADOPT** | Open wave-diffraction solver. Reads common mesh formats, and documents sign and phase differences from WAMIT and Nemoh |
+| **windIO** | Apache-2.0 | STUDY | Good example of a model defined in YAML and checked against a schema |
+| **cclib** | BSD-3 | STUDY | Chemistry, not engineering, but the best example of testing a parser across versions |
+| **foamlib, fluidfoam** | ⛔ GPL-3.0 | Separate process only | OpenFOAM dictionaries and results |
+| **BEMRosetta** | ⛔ GPL-3.0 | Separate process only | Converts and compares wave-diffraction results between many solvers |
+| **ccx2paraview** | ⛔ GPL-3.0 | Separate process only | CalculiX results |
+| **abapy** | ⛔ GPL-2.0, last release 2016 | AVOID | Stale |
+| **TextFSM** | Apache-2.0 | EVALUATE | Template parser for repeated text layouts; made for network equipment |
+
+**Key finding:** no maintained open tool was found that reads a complete Abaqus,
+CalculiX or LS-DYNA deck. Plan for a small parser per project for those, with
+the round-trip test of
+[doc 10](10-structured-data-and-model-files.md#round-trip-compare-values-not-text-checked-2026-12).
+
 ---
 
 ## License register (flags to carry)
@@ -189,6 +215,7 @@ models are CC-BY-NC and cannot ship.
 | ODA File Converter | proprietary (free) | External install; never bundle/redistribute |
 | CAD-Recode / Point2CAD / BRepNet | CC-BY-NC(-SA) | Research/prototype only; excluded from any shipped/client pipeline |
 | Datakit CrossCad/Ware | commercial | Paid SDK; only path to native SW/Inventor read without a seat |
+| foamlib, fluidfoam, BEMRosetta, ccx2paraview | GPL-3.0 | Separate-process use only; never imported by shipped code |
 
 ## Credible written resources (verified)
 
