@@ -2,7 +2,7 @@
 
 A field-tested methodology for turning **raw engineering data** (PDFs, scans, office docs, model files) into **trustworthy, AI-ready knowledge** — with verification gates that refuse to fabricate.
 
-This site renders the playbook's 20 documents with native diagrams and full-text search. Everything here is the public, sanitized methodology; no client data.
+This site renders the playbook's 22 documents with native diagrams and full-text search. Everything here is the public, sanitized methodology; no client data.
 
 ## Start here
 

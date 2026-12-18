@@ -394,3 +394,7 @@ jobs:
       - name: Runnable example — PDF preflight assesses the sample clean
         working-directory: examples/pdf-preflight
         run: uv run preflight.py --check
+
+      - name: Runnable example — storage merge results match doc 22
+        working-directory: examples/storage-benchmark
+        run: uv run storage_benchmark.py --check
