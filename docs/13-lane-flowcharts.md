@@ -86,11 +86,13 @@ flowchart TD
 flowchart TD
     A[Workbook corpus] --> B[Auto-scan inventory — GP-27<br>sheets, formulas, function mix,<br>cross-sheet refs]
     B --> C[Tier: priority P0-P2<br>× complexity 1-6]
-    C --> D[Per workbook:<br>read formula graph - openpyxl]
-    D --> E[Classify cells — GP-28<br>cached_ok / missing / suspect]
+    C --> D[Per workbook:<br>read formula graph - openpyxl<br>iteration settings, volatile cells,<br>named ranges, macros]
+    D --> E0[Recalculate a copy in a<br>separate engine]
+    E0 --> E[Classify cells — GP-28<br>cached_ok / missing / suspect]
     D --> F[Detect repetition patterns — GP-29<br>formula regions → loops]
     F --> G[Port to code<br>worked examples → TDD fixtures]
-    G --> H[Verify: re-execute vs<br>cached_ok cells - oracle]
+    E --> H
+    G --> H[Verify: re-execute vs<br>cached_ok cells + new input cases<br>from the engine, never from a model]
     H -- mismatch --> F
     H -- match --> I[Strip client context — GP-31<br>deny-list scan]
     I --> J[Commit code + tests with<br>source-workbook traceability]

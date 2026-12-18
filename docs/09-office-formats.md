@@ -101,6 +101,68 @@ The vision-verification model from PDFs translates as:
 | `verified` table | Calculation reproduces workbook results across worked examples |
 | Defect-classed `deferred` | Formula regions pending macro/VBA or circular-reference handling |
 
+### How to test a ported calculation (checked 2026-12)
+
+This section answers
+[issue #5](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/5).
+License and release facts for each evaluator are in
+[doc 12, Lane 4](12-tooling-landscape.md#excel-formula-evaluators-2026-12).
+
+**Use two independent sources of expected values, and never let the model that
+wrote the port supply them.** Cached cell values show what the workbook last
+held. A recalculation engine shows what the formulas give for new inputs. They
+fail in different ways.
+
+| Step | What to do | Why |
+|---|---|---|
+| 1. Refresh | Recalculate a copy in a spreadsheet program. In LibreOffice set *Recalculation on File Load* to *Always*; *Recalculate Hard* forces every formula | A library that edits a file leaves old results in it ([Apache POI](https://poi.apache.org/components/spreadsheet/eval.html)) |
+| 2. Classify | Compare old and refreshed values. Mark each cell `cached_ok`, `cached_missing` or `cached_suspect` (GP-28) | Only `cached_ok` cells may feed an assertion |
+| 3. Vary | Change inputs inside their valid range, recalculate in the engine, and compare with the port | One saved state cannot show an unused branch |
+| 4. Perturb | Check properties that must hold: units scale, a load of zero gives zero stress, a thicker wall gives lower stress | Catches errors that both the workbook and the port share |
+| 5. Disagree | If engine and cache differ, stop. Find out which is wrong before testing the port | A wrong oracle passes a wrong port |
+
+**Read these workbook features before porting.** Each one changes results
+without an error message:
+
+| Feature | What goes wrong | What to record |
+|---|---|---|
+| Circular references | Excel's iteration is off by default. When on, it stops at 100 rounds or a change below 0.001 ([Microsoft](https://support.microsoft.com/en-us/office/remove-or-allow-a-circular-reference-8540bd0f-6e97-4483-bcf7-1b49cd50d123)). A port with another limit gives another answer | Iteration on or off, round limit, tolerance |
+| Volatile functions | `NOW`, `TODAY`, `RANDBETWEEN`, `OFFSET`, `INDIRECT` and, for some arguments, `CELL` and `INFO` recalculate every time ([Microsoft](https://learn.microsoft.com/en-us/office/client-developer/excel/excel-recalculation)). `OFFSET` and `INDIRECT` also hide dependencies from a formula reader | Cells that use them; replace with explicit inputs |
+| Dynamic arrays | One formula fills neighbouring cells with a range whose size can change ([Microsoft](https://support.microsoft.com/en-us/office/dynamic-array-formulas-and-spilled-array-behavior-205c6b06-03ba-4151-89a1-87a7eb36e531)). Engine support is partial | Spill ranges and their size rule |
+| Named ranges | A name can point to a relative address or a formula, not only a fixed cell | Every name with its full definition |
+| Macros | A cell value may come from VBA, so no formula explains it | Macro source, the cells it writes, and its trigger |
+
+**Macros.** `olevba` extracts the source but does not translate it. No published
+study of moving VBA to Python was found. Treat each macro as a small port of
+its own: list what it reads and writes, record input and output cases by
+running the workbook, then write and test the replacement.
+
+**Model-written ports.** No published test was found that measures how
+faithfully a language model turns a workbook into code. The nearest test asks
+models to edit spreadsheets; in 2024 the best model solved about 15% of tasks
+when every test case had to pass
+([SpreadsheetBench](https://arxiv.org/abs/2406.14991)). Models have improved
+since. The lesson that lasts is the scoring: run the code against hidden cases.
+
+1. One model writes the port. It does not see the expected outputs.
+2. The expected outputs come from the cache and the engine, never from a model.
+3. A port passes only when every case passes. Report the share of formula
+   regions covered.
+
+**How common are errors in the source workbooks?** Common enough that matching
+the workbook is not the same as being right. Close inspections found errors in
+94% of 85 working spreadsheets
+([Panko 2015](https://arxiv.org/abs/1602.02601)). Lighter audits found them in
+24% of 367 ([Panko 2000](https://arxiv.org/abs/0802.3457)). When a port exposes
+a fault in the workbook, report it and keep both results.
+
+**Candidate practices** (no GP number until a pilot):
+
+- *Vary the inputs, not only the cells.* Test a port on recalculated cases as
+  well as on the saved state.
+- *Record iteration settings with the formulas.* A circular workbook is not
+  reproducible without its round limit and tolerance.
+
 ---
 
 ## Word documents (the report lane)

@@ -83,18 +83,43 @@ record it in the license register alongside the PyMuPDF/AGPL flag.
 |---|---|---|---|
 | **openpyxl** | MIT | **ADOPT** | Reads formula strings + cell graph; the universal base (slow cadence, stable) |
 | **python-calamine** | MIT (Rust core) | **ADOPT** | Fastest bulk *data* reads (pandas `engine="calamine"`) |
-| **formulas** | ⚠️ EUPL-1.1 (reciprocal, incl. SaaS) | EVALUATE, arm's length | Best-maintained formula evaluator + dependency DAG; use as a *library/CLI oracle* generating expected outputs for hand-ported code — don't redistribute derivatives; counsel check before bundling |
-| **xlcalculator** | MIT | EVALUATE | The only permissive evaluator; narrower function coverage, stale releases — copyleft-free fallback |
-| **pycel / koala2** | ⛔ GPL-3.0 | AVOID in product | Internal one-off migration use only |
-| **oletools / olevba** | BSD-2 (core) | **ADOPT, caveat** | VBA macro source extraction; ⚠️ its optional `pcodedmp` dep is GPLv3 — skip the P-code path |
+| **formulas** | ⚠️ EUPL-1.1 (reciprocal, incl. SaaS) | EVALUATE, arm's length | Widest stated coverage of the Python evaluators + dependency DAG; use as a *library/CLI oracle* generating expected outputs for hand-ported code — don't redistribute derivatives; counsel check before bundling |
+| **LibreOffice** (headless) | MPL-2.0 | **ADOPT as separate process** | Full spreadsheet program, so the natural second oracle; set *Recalculation on File Load* to *Always* or it may return old cached values |
+| **Formualizer**, **IronCalc** | Apache-2.0 / MIT | EVALUATE | New permissive engines, released 2026-12 and 2026-10. Both pre-1.0 with no independent accuracy test. See the table below |
+| **xlcalculator** | MIT | AVOID for new work | No release since 2023-02; no array formulas |
+| **pycel / koala2** | ⛔ GPL-3.0 | AVOID in product | Internal one-off migration use only. pycel is still developed but last released in 2021 |
+| **oletools / olevba** | BSD-2 (core) | **ADOPT, caveat** | VBA macro source extraction; ⚠️ its `pcodedmp` dependency is GPLv3 and **installs by default**, so run it as a separate process and do not bundle it |
 | **python-docx / python-pptx** | MIT | **ADOPT** | De-facto structured Word/PPT access (headings, tables, shapes, styles) |
 | **mammoth** | BSD-2 | **ADOPT** | docx → *semantic* Markdown via styles — exactly the D3 report-template extraction |
 
-**Key finding:** there is **no actively-maintained, permissive, high-coverage
-Excel formula evaluator**. The working pattern: `openpyxl` reads the formula
-graph → `formulas` (arm's length) recalculates as the *test oracle* → the
-ported Python is hand/agent-written and verified against the oracle on
-`cached_ok` cells (GP-28).
+**Key finding (changed 2026-12):** permissive, maintained evaluators now exist,
+but **none has an independent accuracy test against Excel**. The working
+pattern stays: `openpyxl` reads the formula graph → `formulas` or LibreOffice
+(separate process) recalculates as the *test oracle* → the ported Python is
+hand/agent-written and verified against the oracle on `cached_ok` cells
+(GP-28). Pilot Formualizer and IronCalc by running them on workbooks whose
+cached values are known good.
+
+### Excel formula evaluators (2026-12)
+
+Checked 2026-12-18. Function counts are the authors' own, except IronCalc's,
+which is our count of its documentation pages. They say how many functions
+exist, not how many match Excel.
+
+| Engine | License | Latest release | Stated functions | Circular references | Dynamic arrays |
+|---|---|---|---|---|---|
+| formulas (Python) | EUPL-1.1 | 1.3.4, 2026-03 | 483 of 536 | Yes, optional | Not stated |
+| LibreOffice Calc | MPL-2.0 | Not checked | Not stated | Yes, optional | Not checked |
+| Formualizer (Rust, Python) | Apache-2.0 / MIT | 0.18.0, 2026-12 | 400+ | Yes | README says yes; its test notes, which may be older, list them as skipped |
+| IronCalc (Rust) | Apache-2.0 / MIT | 0.9.1, 2026-10 | About 460 documented | No: reports an error | Not checked |
+| Apache POI (Java) | Apache-2.0 | 6.0.1 | 280 can be evaluated | Not checked | Not checked |
+| HyperFormula (JavaScript) | ⛔ **Proprietary from 4.0.0** (2026-12-02); GPL-3.0 before | 4.0.0, 2026-12 | 433 of 515 | No: reports an error | Partial |
+| xlcalculator (Python) | MIT | 0.5.0, 2023-02 | Not stated | Not checked | No |
+| pycel (Python) | GPL-3.0 | 1.0b30, 2021-10 | Not stated | Yes, optional | Not stated |
+
+Formualizer is mostly one person's work, so it fails the rubric's
+one-person-risk test for a core dependency. That matters less for a test tool
+that is easy to replace.
 
 ## Lane 5 — CSV / delimited / validation (doc 10)
 
@@ -192,7 +217,7 @@ models are CC-BY-NC and cannot ship.
 | Poppler (`pdftoppm`) | GPL-2/3 | Rasterizer prerequisite for image/vision PDF lanes; separate-process CLI invocation only |
 | formulas | EUPL-1.1 | Arm's-length oracle use; no derivative redistribution |
 | ExifTool | GPL/Artistic | Separate-process invocation only |
-| pcodedmp (oletools extra) | GPL-3.0 | Excluded from installs |
+| pcodedmp (required by oletools) | GPL-3.0 | Installed with oletools by default; separate-process use only, never bundled |
 | surya weights | OpenRail-M (<$5M rev) | Verify threshold before use |
 | marker, pycel, koala2, unpaper | GPL family | Not integrated |
 | pythonocc-core / OCCT / OCP | LGPL | Import-safe (dynamic); keep replaceable; don't statically vendor |
@@ -206,7 +231,7 @@ models are CC-BY-NC and cannot ship.
 1. Docling technical report (AAAI 2025) — arxiv.org/abs/2501.17887
 2. OmniDocBench (CVPR 2025) document-parsing benchmark — github.com/opendatalab/OmniDocBench
 3. CleverCSV dialect-detection paper — van den Burg et al., *Data Mining and Knowledge Discovery* 33 (2019)
-4. EuSpRIG spreadsheet-risk research & horror stories — eusprig.org (the evidence base for GP-28/30: ~88% of spreadsheets contain errors)
+4. EuSpRIG spreadsheet-risk research & horror stories — eusprig.org (the evidence base for GP-28/30). Error rates depend on how hard the audit looked: 94% of 85 spreadsheets inspected closely ([Panko 2015](https://arxiv.org/abs/1602.02601)), 24% of 367 in lighter field audits ([Panko 2000](https://arxiv.org/abs/0802.3457)). The "~88%" quoted here before was not found in the sources read
 5. Frictionless Data specifications (Table Schema / Data Package) — specs.frictionlessdata.io
 6. Anthropic Contextual Retrieval — anthropic.com/news/contextual-retrieval
 7. RAGAS retrieval-quality metrics — github.com/explodinggraphs/ragas
