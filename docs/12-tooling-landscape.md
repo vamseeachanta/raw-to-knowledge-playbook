@@ -107,7 +107,7 @@ ported Python is hand/agent-written and verified against the oracle on
 | **Great Expectations** | Apache-2.0 | EVALUATE | Heavyweight; only if a governed expectation catalog is needed |
 | **visions** | ⚠️ BSD-4 (advertising clause) | EVALUATE | Type inference; minor compliance friction |
 | **Pint** | BSD-3 | **ADOPT for unit checks** (0.26.2, 2026-10) | Parses and converts unit strings. Records no sign or frame, and no accuracy figure exists for messy column names |
-| **DuckDB** | MIT | EVALUATE | Fast CSV and Parquet queries. Its automatic mode scored 9.08 against 9.19 for CleverCSV on the independent [Pollock](https://github.com/HPI-Information-Systems/Pollock) test (unweighted score); it samples 20,480 rows by default |
+| **DuckDB** | MIT | EVALUATE | Fast CSV and Parquet queries. On the [Pollock](https://github.com/HPI-Information-Systems/Pollock) test, version 1.2 in automatic mode scored 9.08 against 9.19 for CleverCSV 0.7.4 (simple score), and 8.44 against 9.45 when weighted by how common each fault is. Samples 20,480 rows by default |
 | **openpyxl** (as data reader) | MIT | **ADOPT** | Exposes the date system and merged ranges needed by GP-59. Last release 2024-06 |
 | **CSVW tools** | Mixed | AVOID as default | W3C repository archived. The Python `csvw` package (Apache-2.0) is still updated if a consumer needs the format |
 

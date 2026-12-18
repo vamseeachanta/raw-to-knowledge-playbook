@@ -147,8 +147,8 @@ A fault after the sample goes unseen.
 
 Our own probe shows the cost of loading the whole file. On a 22 MB file of
 500,000 rows, the first version needed 277 MB of memory. Reading row by row
-needs 4 MB and gives the same result, including the one bad row at line
-480,002.
+needs 4 MB and gives the same result, including the one bad row at row 480,002
+(counting the header).
 
 ### ACE wave-2 CSV/delimited contract
 

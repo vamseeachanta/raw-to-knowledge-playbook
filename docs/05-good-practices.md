@@ -377,7 +377,8 @@ forbidden when silent.)
 **GP-57 — Pick the sidecar standard by its validator, and add the physical
 fields yourself.**
 Why: none of Frictionless Table Schema, CSVW or Parquet has a field for unit,
-sign or frame; CSVW says so in its specification. In an independent test of 16
+sign or frame; the CSVW specification says units are not part of its model. In
+a published test of 16
 CSV systems, none handled several header rows, so the header cannot be left to
 a tool either.
 Apply: default to a Frictionless Table Schema file per dataset, checked in CI;
@@ -404,7 +405,7 @@ column `suspect` when the source was already converted.
 **GP-60 — Sample to guess the dialect; stream to check every row.**
 Why: our first CSV probe loaded the whole file and needed 277 MB of memory for
 a 22 MB file. The row-by-row version needs 4 MB and still finds a bad row at
-line 480,002, far past the 20,480 rows a common tool samples.
+row 480,002, far past the 20,480 rows a common tool samples.
 Apply: detect the dialect on the head of the file; run field-count, type and
 hash checks over every row without loading the file; report rows checked next
 to rows present.
