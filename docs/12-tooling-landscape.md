@@ -26,11 +26,11 @@ A tool earns **ADOPT** only if it clears all four gates:
 
 | Tool | License | Verdict | Why |
 |---|---|---|---|
-| **Docling** (IBM / Linux Foundation) | MIT (code), Apache-2.0 (VLM) | **ADOPT** | Best fidelity/license/maintenance combo; structured `DoclingDocument` output; 97.9% complex-table cell accuracy in an independent benchmark; peer-reviewed (AAAI 2025) |
+| **Docling** (IBM / Linux Foundation) | MIT (code), Apache-2.0 (VLM) | **ADOPT (re-confirmed 2026-12)** | Structured `DoclingDocument` output; permissive code; ahead of `find_tables()` on all four datasets of the one independent benchmark that ran both ([benchmark block](#born-digital-pdf-extractor-benchmark-2026-12)). An earlier version of this row quoted "97.9% cell accuracy": that was one table of 48 entries in a vendor-comparison blog, so it has been removed |
 | **pdfplumber** | MIT | **ADOPT** | License-clean text + geometry; the natural permissive fallback to PyMuPDF |
 | **pypdf** | BSD-3 | **ADOPT** | PDF operations (split/merge); not an extractor |
 | **PyMuPDF** | ⚠️ **AGPL-3.0** | **KEEP, FLAGGED** | Fastest extractor (~8–12× pdfplumber) — fine for an internal, non-distributed pipeline, but AGPL obligations trigger on distribution or network service. Record in the license register; keep pdfplumber/Docling as the exit path |
-| **MinerU** | ⚠️ Custom Apache-derivative (relicensed from AGPL, 2026-04) | EVALUATE | Strong all-rounder, esp. mixed/scanned; read the custom license clauses first |
+| **MinerU** | ⚠️ Apache-2.0 plus extra terms; weights licensed separately | EVALUATE (re-confirmed 2026-12) | Strong all-rounder, esp. mixed/scanned. The extra terms require a commercial license above 100 million monthly users or USD 20 million monthly revenue (affiliates included), and a visible notice in any online service built on it. Check each weight set: some are tagged AGPL-3.0, others Apache-2.0 |
 | **unstructured** (OSS) | Apache-2.0 | EVALUATE | Great typed-element model (`Title/Table/NarrativeText` + page/coords) for normalization; weak on complex tables; heavy dependency tree — vendor selectively |
 | **markitdown** (Microsoft) | MIT | EVALUATE | One-call Office/PDF→Markdown convenience; lossy on complex tables — first-pass only |
 | **Apache Tika** | Apache-2.0 | EVALUATE | Format detection + text fallback across 1000+ types; JVM service |
@@ -58,10 +58,53 @@ record it in the license register alongside the PyMuPDF/AGPL flag.
 
 | Tool | License | Verdict | Why |
 |---|---|---|---|
-| **gmft** | MIT | **ADOPT (pilot first)** | Wraps Microsoft Table-Transformer; CPU-only, light deps; strong on scientific/standards tables; CSV-native — the prime candidate to cut our table defect classes (A2–A6) |
-| **Camelot v2** | MIT | **ADOPT (pilot first)** | Deterministic "lattice" extraction for *ruled* tables — ideal for engineering-code tables; new ML flavor for borderless |
-| **table-transformer** (Microsoft) | MIT | ADOPT via gmft | The underlying SOTA structure model; use raw only to fine-tune |
+| **gmft** | MIT | **EVALUATE** (was ADOPT, pilot first) | Wraps Microsoft Table-Transformer; CPU-only, light deps; CSV-native. No benchmark figure is published for it, and its author lists merged cells as a known failure. Second arm of the pilot, not the first |
+| **Camelot v2** | MIT | **ADOPT (pilot first), re-confirmed 2026-12** | Deterministic "lattice" extraction for *ruled* tables — the case that matches engineering-code tables; new ML flavor for borderless |
+| **table-transformer** (Microsoft) | MIT, **repository archived** (last push 2024-06) | Use only through gmft or Camelot | Structure model under both tools. No upstream fixes |
 | **tabula-py** | MIT, slowing | AVOID | Camelot covers it, fresher |
+
+### Born-digital PDF extractor benchmark (2026-12)
+
+This block answers [issue #2](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/2):
+do newer extractors beat PyMuPDF `find_tables()` on engineering-standards tables?
+
+**Answer: probably, but nobody has measured it on standards.** Docling beat
+`find_tables()` on all four datasets of the only independent benchmark found
+that ran both. The smallest gap was on the dataset closest to our sources:
+bordered tables typeset in Word. No published test covers multi-row headers,
+units rows or merged cells in engineering standards, so the
+[pilot](case-studies/born-digital-pdf-extractor-pilot.md) has to measure that.
+
+| Tool | License | Latest release (checked 2026-12-18) | Independent result: TEDS F1, detection plus structure [8] | Other published result (different test, do not compare across rows) | Verdict change |
+|---|---|---|---|---|---|
+| **PyMuPDF `find_tables()`** (baseline) | AGPL-3.0 | 2.3, 2026-12-18 | Table-BRGM **0.62**; PubTables 0.27; Table-arXiv 0.17; ICDAR-2013 0.49 | None for the newer `refine` option, which is off by default [9] | None: KEEP, FLAGGED |
+| **Docling** | MIT | 2.159.1, 2026-12-16 | Table-BRGM **0.79**; PubTables 0.86; Table-arXiv 0.69; ICDAR-2013 0.90 | TEDS 96.75 on PubTabNet, run by the authors on cropped table images [10] | None: ADOPT, with the false figure removed |
+| **Camelot** (lattice) | MIT | 2.2.0, 2026-11-21 | Table-BRGM **0.68**; PubTables 0.20; Table-arXiv 0.13; ICDAR-2013 0.50 (tool version not stated) | ML flavor in v2: TEDS about 0.20 to 0.37 on borderless FinTabNet tables, maintainers' figure [11] | None: pilot first |
+| **MinerU** | Apache-2.0 plus extra terms | 4.4.6, 2026-12-13 | Not tested | Table TEDS 88.22 on OmniDocBench, run by the authors [12] | None: EVALUATE |
+| **gmft** | MIT | 0.4.4, 2026-07-24 | Not tested | None published. The model underneath scores GriTS 0.975 on complex PubMed tables, and 69% of those tables have every cell right (authors' figures) [13] | Down: ADOPT to EVALUATE |
+
+How to read the table:
+
+- **TEDS and GriTS are similarity scores, not cell accuracy.** The last row
+  shows why this matters: at GriTS 0.975, about three complex tables in ten
+  still contain at least one wrong cell. Vision verification stays.
+- **Table-BRGM** is a set of geological reports written in Word. The benchmark
+  authors note that rule-based tools do well there because the tables have
+  borders.
+- The benchmark counts missed and false table detections, so its scores are
+  lower than scores measured on cropped tables.
+
+**Reading order (RQ2).** On papers and README files block order is an easy
+problem: a simple heuristic scored above 96 on a rank-correlation measure [14].
+In OmniDocBench, seven of the eight systems tested made their worst reading
+order errors on complex layouts; plain two-column pages were not always harder
+than single-column ones [2].
+Neither tests two-column normative text, and no study was found that links
+layout-aware extraction to better clause citations.
+
+**Equations (RQ4).** Text-layer tools give Unicode characters, not LaTeX. Open
+vision models do better; the [pilot page](case-studies/born-digital-pdf-extractor-pilot.md)
+explains why an equation lane is deferred.
 
 ## Lane 3 — OCR & scans (doc 11)
 
@@ -199,8 +242,16 @@ models are CC-BY-NC and cannot ship.
 5. Frictionless Data specifications (Table Schema / Data Package) — specs.frictionlessdata.io
 6. Anthropic Contextual Retrieval — anthropic.com/news/contextual-retrieval
 7. RAGAS retrieval-quality metrics — github.com/explodinggraphs/ragas
+8. Independent PDF table-extraction benchmark (2025), end-to-end F1 — arxiv.org/abs/2511.16134
+9. PyMuPDF `find_tables()` documentation, `refine` argument — github.com/pymupdf/PyMuPDF/blob/main/docs/classes/page/tables.rst
+10. TableFormer, the Docling table model (2022) — arxiv.org/abs/2203.01017
+11. Camelot v2.0.0 release notes — github.com/camelot-dev/camelot/releases/tag/v2.0.0
+12. MinerU2.5 report (2025) — arxiv.org/abs/2509.22186
+13. PubTables-1M, Table-Transformer and GriTS (2021) — arxiv.org/abs/2110.00061
+14. READoc reading-order and parsing benchmark (2024) — arxiv.org/abs/2409.05137
 
 ---
 
-*Snapshot 2026-06. Tools age; verdicts don't transfer across years. Re-run
-the rubric before adopting anything from this page.*
+*Snapshot 2026-06; born-digital PDF rows and benchmark block re-checked
+2026-12. Tools age; verdicts don't transfer across years. Re-run the rubric
+before adopting anything from this page.*
