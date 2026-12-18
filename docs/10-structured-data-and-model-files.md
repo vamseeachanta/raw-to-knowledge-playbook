@@ -253,6 +253,65 @@ read outputs) to work without the solver installed; only the *run* path
 (pillar b→c execution) needs the license. This keeps ingestion runnable on
 any machine and in CI.
 
+### Round trip: compare values, not text (checked 2026-12)
+
+This block and the next two answer
+[issue #9](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/9).
+
+**Deck → config → deck must give the same parsed model, not the same file.**
+A correct writer still changes the text. pyNastran's own round-trip test notes
+that the new deck differs in card order, field precision and fields left out
+because they held the default
+([documentation](https://pynastran-git.readthedocs.io/en/v0.8/quick_start/test_bdf.html)).
+OrcaFlex drops comments when it saves a text file
+([documentation](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles.htm)).
+
+1. Parse deck A to config A. Write deck B from config A. Parse deck B to
+   config B.
+2. Config A and config B must be equal, value by value, at full precision.
+3. Keep a short list of allowed text differences: order, spacing, comments,
+   number format. Anything else fails.
+4. Count what the parser did not understand. An unread card or keyword fails
+   the test even if everything else matches.
+5. Save comments separately. Engineers record reasons there.
+
+### The assumption ledger
+
+No standard was found that records who supplied a default value and why. The
+nearest is FMI, which marks whether a start value is exact, approximate or
+calculated ([FMI 3.0.2](https://fmi-standard.org/docs/3.0.2/)). Use its idea
+and keep our own fields:
+
+```yaml
+- parameter: seabed_friction
+  value: 0.5
+  unit: "-"
+  origin: assumed      # given | solver_default | assumed | calculated
+  source: <document and clause, solver version, or the person's role>
+  reason: <one line>
+  affects: [<results that depend on it>]
+  confirmed_by: null   # stays open until a person confirms
+```
+
+Solver defaults belong in the ledger too. OrcaFlex fills in any value a text
+file leaves out (same page as above), so a short file can hide many choices.
+
+### Version and unit hazards
+
+| Hazard | What goes wrong | What to record |
+|---|---|---|
+| No unit system in the solver | LS-DYNA cannot be told its units ([Ansys](https://lsdyna.ansys.com/units-d33)). A mixed set runs without a warning | The full set: length, mass, time, force, stress. Check steel density and gravity in that set |
+| Mass entered as weight | Nastran-family solvers scale mass with `WTMASS`, default 1.0 ([Altair](https://help.altair.com/hwsolvers/os/topics/solvers/os/param_wtmass_bulk_r.htm)). One solver also uses it to convert gravity loads, by option ([Autodesk](https://help.autodesk.com/cloudhelp/2022/ENU/NSTRN-Reference/files/GUID-CD993D17-83C2-45C5-A91B-0AE4543C132C.htm)) | `WTMASS`, the gravity option, and total mass from the solver's own report |
+| Text file read by another version | OrcaFlex warns that a text file may fail to load, or load with another meaning, in a different version ([documentation](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Datafiles.htm)) | Solver name and exact version with every deck |
+| Inactive data missing | The same page says a text file holds active data only | Whether the config came from the binary or the text file |
+| Metadata ignored by a reader | Capytaine reads WAMIT mesh files but ignores their other data, such as gravity ([documentation](https://capytaine.org/stable/user_manual/mesh.html)) | Every field the reader skipped |
+
+**Comparing two models.** Compare the parsed configs, field by field, and group
+the changes: geometry, material, loads, options. pyNastran has a deck
+comparison, but it leaves out constraints and list data
+([documentation](https://pynastran-git.readthedocs.io/en/latest/reference/bdf/mesh_utils/pyNastran.bdf.mesh_utils.bdf_diff.html)),
+so it cannot be the only review gate. No general open tool was found.
+
 ---
 
 ## 3. Solver output listings and exports
@@ -287,6 +346,110 @@ Hard-won rules:
 - Output values feed pillar (c) sanity checks before they feed anything
   else.
 
+### Parser design: the tests matter more than the method (checked 2026-12)
+
+This block and the three after it answer
+[issue #10](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/10).
+
+No independent comparison was found of grammar, regular-expression and template
+parsers on engineering listings. So use the simplest method that fits:
+
+| Listing | Method |
+|---|---|
+| Fixed blocks with clear headers | A small state machine: find the header, read the block, check the row count |
+| Many similar layouts | One template per layout |
+| Nested or recursive text, such as OpenFOAM dictionaries | A grammar, or an existing parser |
+
+Copy the test discipline of [cclib](https://cclib.github.io/development.html),
+which reads the output of many chemistry programs:
+
+- Keep sample files for each program **version**, not only each program.
+- Add a regression test for every parser bug, with the file that broke it.
+- Call a value *supported* only if a test checks it, and build the support
+  table from the tests.
+
+### Results store
+
+| Layer | Form | Holds |
+|---|---|---|
+| Raw | Original file in the private archive | The only proof of what the solver printed |
+| Run record | One row per run | Run ID, solver and version, deck token, assumption-ledger ID, start time, exit status, warnings count |
+| Values, long form | `run_id, case, item, location, component, frequency, value, unit, printed_text` | Every parsed number, with its text as printed |
+| Fields and large arrays | NetCDF or HDF5 with units on each variable | Grids, time series, mode shapes |
+
+Store `printed_text` so that a rounding question can be settled later. Complex
+numbers need care: NetCDF has no complex type, and Capytaine writes separate
+real and imaginary parts
+([documentation](https://capytaine.org/stable/user_manual/export_output.html)).
+Where the stored results go is a separate choice, covered by
+[issue #12](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/12).
+
+### Sanity gates: a starting set
+
+*Derived* means the gate follows from mechanics and needs no citation.
+*Published* means the linked source gives it. Limits marked **set** must be
+chosen for each project and written down before the run is read.
+
+| Discipline | Gate | Limit | Basis |
+|---|---|---|---|
+| Any | Every requested case, location and component is present; no blanks, NaN or overflow marks | All | Derived |
+| Any | Solver finished normally; warnings counted and read | All | Derived |
+| Static structural | Sum of reactions equals the sum of applied loads, for each direction and moment | **set** | Derived |
+| Static structural | Total mass and centre of gravity match the model register | **set** | Derived |
+| Explicit dynamics | Hourglass energy of each part against its peak internal energy | Under 10%, a rule of thumb | [Published](https://lsdyna.ansys.com/?p=3243) |
+| Modal | Number of near-zero modes equals the free rigid-body modes | Exact | Derived |
+| Wave diffraction | Added-mass and damping matrices are symmetric at zero speed | **set** | Derived |
+| Wave diffraction | Diagonal damping is not negative | **set** | Derived |
+| Wave diffraction | Damping goes to zero at very high frequency, and in deep water also at very low frequency. **Exception:** for a surface body in finite depth, heave damping, and roll and pitch damping coupled to it, tend to a non-zero value at low frequency | **set** | Published: [Aqwa](https://ansyshelp.ansys.com/public/Views/Secured/corp/v261/en/aqwa_thy/aqwathy_TDDS_radiation.html), and [WAMIT section 3.9](https://wamit.com/manualv7.4/wamit_v74manualch3.html) for the exception |
+| Wave diffraction | Wave force from the Haskind relation agrees with direct pressure integration | **set** | [WAMIT offers both](https://wamit.com/manualv7.4/wamit_v74manualch3.html); no limit given |
+| Vessel motion | In very long waves a free-floating body follows the surface: heave amplitude divided by wave amplitude tends to 1 | **set** | Derived |
+
+ASME V&V 10 and V&V 20 set out how to validate a model. They are not a list of
+limits, so do not cite them for one. A failed gate stops publication. It does
+not say which side is wrong.
+
+### Comparing two exports of one run
+
+Set the tolerance from the digits printed, not from a library default. The
+defaults differ: `numpy.isclose` uses a relative 1e-5 and `pytest.approx` 1e-6
+([numpy](https://numpy.org/doc/stable/reference/generated/numpy.isclose.html),
+[pytest](https://docs.pytest.org/en/stable/reference/reference.html#pytest-approx)).
+Two printed values agree when both could be roundings of one number:
+
+```python
+from decimal import Decimal
+
+
+def half_unit(text):
+    """Largest rounding error in a printed number: half of its last digit."""
+    return Decimal(5).scaleb(Decimal(text).as_tuple().exponent - 1)
+
+
+def same_result(a, b):
+    """True when two printed values can be roundings of one number."""
+    return abs(Decimal(a) - Decimal(b)) <= half_unit(a) + half_unit(b)
+```
+
+`1.234E+03` and `1234.4` agree; `1.234E+03` and `1234.6` do not. Convert units
+before comparing, and scale the rounding error with them. If a difference is
+larger than rounding, look for another cause. Do not widen the tolerance.
+
+### Conventions at the results boundary
+
+Two solvers can agree and still print different numbers. Capytaine returns wave
+force phase as a lag and WAMIT as a lead, so their complex forces are conjugates
+of each other ([Capytaine](https://capytaine.org/stable/user_manual/conventions.html)).
+WAMIT output is also scaled by a length that must be known to recover the units.
+Extend the GP-34 sidecar for every results file:
+
+- Time factor: `exp(-iωt)` or `exp(+iωt)`, and phase as lead or lag
+- Phase reference point, and wave direction as *coming from* or *going to*
+- Axes, origin and rotation order; degrees or radians
+- Scaling: none, or the length, density and gravity used
+- Amplitude, double amplitude, or significant value
+
+A missing entry blocks any combination with results from another solver.
+
 ---
 
 ## What "verified" means in this lane
@@ -294,8 +457,8 @@ Hard-won rules:
 | Lane | Verifier |
 |---|---|
 | CSV / delimited | Field-count + content-hash validation; convention sidecar reviewed |
-| Solver input deck | Round-trip: config → generated deck → re-parsed config is identity; assumption ledger reviewed |
-| Solver output | Physical/range/coverage sanity gates; cross-format parity (native vs pipeline export of the same run) |
+| Solver input deck | Round-trip: config → generated deck → re-parsed config is identical in values, with nothing unread; assumption ledger reviewed |
+| Solver output | Physical/range/coverage sanity gates; cross-format parity within printed rounding (native vs pipeline export of the same run); conventions recorded |
 
 Same trust model as every other lane: **nothing is trusted because it
 parsed.** Structure is a hypothesis the verifier must confirm.

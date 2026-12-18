@@ -160,7 +160,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     A[Solver ASCII deck] --> B[Parse to externalized<br>YAML config — GP-36<br>no solver license needed]
-    B --> C[Round-trip check:<br>config → deck → config<br>must be identity]
+    B --> U[Record solver version, unit set,<br>defaults and anything unread]
+    U --> C[Round-trip check:<br>config → deck → config<br>same values, nothing unread]
     C -- fails --> D[Fix parser/generator<br>before anything else]
     C -- passes --> E[Config = the reviewed,<br>git-tracked artifact]
     E --> F["(a) Q&A: detect missing inputs<br>ask user; defaults provenance-tagged<br>in assumption ledger — GP-37"]
@@ -178,7 +179,8 @@ flowchart TD
     A[Solver output file] --> B[Auto-detect format<br>by header inspection — never filename]
     B -- native export --> C[Block-aware parser<br>text-marked blocks ≠ flat table]
     B -- pipeline export --> D[Clean-column parser]
-    C & D --> E[Cross-format parity check<br>when both exist for one run]
+    C & D --> S[Convention sidecar — GP-34<br>phase, axes, scaling, amplitude type]
+    S --> E[Cross-format parity check<br>tolerance from printed digits]
     E --> F[Physical-range + coverage<br>sanity gates]
     F -- fail --> Z[Quarantine + investigate<br>never publish]
     F -- pass --> G[Results database with<br>run provenance]
