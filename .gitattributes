@@ -1,0 +1,2 @@
+# Git must not change line endings inside a PDF: the minimal example checks the file hash.
+*.pdf binary
