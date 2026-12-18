@@ -79,7 +79,8 @@ Three things follow:
 ## 3. Queue and review status
 
 The queue is where the current design fails. Failure classes B1 to B5 in
-[doc 04](04-failure-modes.md) all come from rewriting a shared CSV.
+[doc 04](04-failure-modes.md) were all found in the shared CSV queue. B1, the
+doubled rows, comes from rewriting it.
 
 git's `union` merge keeps lines from both sides. Its manual warns that the
 result may be in random order and says not to use it unless you understand the
@@ -92,6 +93,9 @@ with two branches and 23,147 rows:
 | CSV, union merge | Each also rewrote a note in every row | **46,294 rows: every row doubled, no conflict reported** (failure B1) |
 | JSONL events, union merge | Each appended one event per decision | Correct after replay: all 4,628 decisions kept |
 | SQLite | Each changed its own rows | Conflict. git cannot merge it, so one side's work must be redone |
+
+The doubling is the worst case, where both branches rewrite every row. In the
+real incident 46% of 38,600 rows were duplicates.
 
 **Use an event log.** Each decision adds one line. Nothing is rewritten:
 
@@ -214,7 +218,7 @@ request, and keep the old one until a replay gives identical results.
 | Tool | License | Verdict | Why |
 |---|---|---|---|
 | SQLite (with FTS5) | Public domain | **ADOPT, derived copies** | Fast, one file, no server. Not reviewable in a pull request |
-| DuckDB | MIT | **ADOPT, query engine** | Reads CSV and Parquet directly |
+| DuckDB | MIT | EVALUATE, query engine | Reads CSV and Parquet directly. Not yet tried in our pipeline |
 | Parquet | Apache-2.0 | **ADOPT, derived copies** | Good for scans. Not reviewable |
 | LanceDB / Lance | Apache-2.0 | EVALUATE | When SQLite search is too slow |
 | sqlite-vec | Apache-2.0 | EVALUATE | Pre-v1; pin the version |
