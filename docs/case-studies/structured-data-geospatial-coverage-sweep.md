@@ -1,6 +1,6 @@
 # Case study — structured / solver / geospatial coverage sweep
 
-> Worked example behind the [`format-coverage-ledger`](../../skills/format-coverage-ledger/SKILL.md)
+> Worked example behind the [`format-coverage-ledger`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/format-coverage-ledger/SKILL.md)
 > skill and [doc 10](../10-structured-data-and-model-files.md). It **extends**
 > the [mixed-office format-coverage audit](format-coverage-audit.md) — which
 > scored a live Office archive — into a different population: CSV / position
@@ -9,7 +9,7 @@
 > population: **a text-readable file is not an answer-bearing one**, and the gap
 > is widest exactly where the engineering value is densest.
 >
-> **Abstraction note (dogfooding [`public-private-routing`](../../skills/public-private-routing/SKILL.md)).**
+> **Abstraction note (dogfooding [`public-private-routing`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/public-private-routing/SKILL.md)).**
 > The swept corpus is a private client archive. This case study reports only the
 > **method and the aggregate / per-format findings** — no document names, no
 > project or job codes, no vessel names, no mount paths, no per-document table,
@@ -49,7 +49,7 @@ sweep's job is to fill Tier A in one pass and route everything else honestly.
 ## The inventory-sweep method
 
 The corpus already had a **per-source inventory** built by the
-[`source-extraction-coverage`](../../skills/format-coverage-ledger/SKILL.md)
+[`source-extraction-coverage`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/source-extraction-coverage/SKILL.md)
 campaign (one row per file: corpus-relative path, extension, size, sha256).
 Rather than re-traverse slow, networked storage to find the easy wins, the
 sweep **greps that existing inventory** for Tier-A text extensions
@@ -106,7 +106,7 @@ rasterizer / Office / unzip tooling for Tiers B–D is where the answers are.
 ## Reproduce / method
 
 1. **Build (or reuse) a per-source inventory** via
-   [`source-extraction-coverage`](../../skills/format-coverage-ledger/SKILL.md):
+   [`source-extraction-coverage`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/source-extraction-coverage/SKILL.md):
    one row per file — corpus-relative path, extension, size, sha256. Keep it on
    fast local disk.
 2. **Sweep for Tier-A candidates in one local pass** — grep the inventory for
@@ -130,5 +130,5 @@ rasterizer / Office / unzip tooling for Tiers B–D is where the answers are.
    richer lane — never shipped as a trusted result.
 
 Cross-links: [doc 10 — structured data & model files](../10-structured-data-and-model-files.md),
-the [`format-coverage-ledger`](../../skills/format-coverage-ledger/SKILL.md)
+the [`format-coverage-ledger`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/format-coverage-ledger/SKILL.md)
 skill, and the sibling [format-coverage audit](format-coverage-audit.md).

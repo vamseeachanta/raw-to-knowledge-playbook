@@ -65,6 +65,7 @@ nav:
       - 11 · Imagery & Scans: 11-imagery-and-scans.md
       - 12 · Tooling Landscape: 12-tooling-landscape.md
       - 13 · Lane Flowcharts: 13-lane-flowcharts.md
+      - 21 · CAD & B-rep Geometry: 21-cad-and-brep-geometry.md
   - Retrieval & Lifecycle:
       - 14 · Chunking & Embedding: 14-chunking-and-embedding.md
       - 15 · Retrieval Evaluation: 15-retrieval-evaluation.md
