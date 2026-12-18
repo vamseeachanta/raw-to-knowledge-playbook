@@ -64,6 +64,92 @@ carries a sidecar provenance record: units per column, sign conventions,
 coordinate frames, and any producer quirks. A convention that lives only in
 the original author's head becomes a "bug report" later.
 
+### Schema and type inference: what a tool can tell you (checked 2026-12)
+
+This block and the four after it answer
+[issue #6](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/6).
+
+| Step | How good is it? | Rule |
+|---|---|---|
+| Delimiter and quoting | Strong. CleverCSV found the full dialect in 97% of real files; 93.8% on the harder of its two sets ([paper](https://arxiv.org/abs/1811.11242), authors' figures) | Automate, then check field counts |
+| Header row | Weak. In an independent test of 16 systems, none handled several header rows or a preamble ([Pollock, 2023](https://www.vldb.org/pvldb/vol16/p1870-vitagliano.pdf)) | State the header row in the sidecar. Do not guess it silently |
+| Column type | Fair on web tables. No test was found on engineering exports | Treat as provisional until reviewed |
+| Units | No accuracy figure was found for reading units out of column names. Pint can parse a clean unit string | A person confirms every unit |
+
+### The sidecar standard: Frictionless by default
+
+**Use a Frictionless Table Schema file next to each dataset, and add our own
+fields for unit, sign and frame.** None of the three common standards has a
+built-in field for them.
+
+| Standard | Unit, sign, frame | Tools | Use it when |
+|---|---|---|---|
+| **Frictionless Table Schema / Data Package** | None built in. Only free text and an optional class link ([spec](https://datapackage.org/standard/table-schema/)) | Maintained Python validator, MIT license, release 2026-10 | Default |
+| **CSVW** (W3C, 2015) | Not part of the model; the spec suggests notes or linked definitions ([spec](https://www.w3.org/TR/tabular-data-model/)) | Few: the W3C working repository is archived | A linked-data consumer asks for it |
+| **Parquet footer** | None. Free key/value text, checked by nobody ([format](https://github.com/apache/parquet-format/blob/master/src/main/thrift/parquet.thrift)) | Very good | Storage. Keep the sidecar as well |
+
+### Declaring physical conventions: follow the CF model
+
+The climate community solved this for its own files. In the
+[CF Conventions](https://cfconventions.org/Data/cf-conventions/cf-conventions-1.11/cf-conventions.html),
+`units` must be a valid unit string, `standard_name` comes from a fixed list,
+and `positive` says whether a vertical axis points `up` or `down`. When
+`positive` and the name disagree, the reader is told to warn the user and
+follow `positive`.
+
+CF covers only the vertical direction. It has no field for the sign of a force
+or moment, so the fields below are ours:
+
+```yaml
+fields:
+  - name: pitch_moment
+    type: number
+    unit: kN*m                  # must parse as a unit
+    quantity: moment_about_y    # from a list kept in the repo
+    positive: bow_down          # from a list; never free text
+    frame: vessel_fixed         # from a list
+    reference_point: "midship, keel"
+    basis: run header           # where this was read
+    confirmed_by: <role + date>
+```
+
+A numeric column with no `unit`, `positive` or `frame` fails ingestion. Write
+`not_applicable` where a field has no meaning, so that a blank always means
+"nobody checked". A declared field wins over a name that suggests otherwise,
+and the conflict is reported.
+
+### Excel-as-data hazards
+
+First decide whether the workbook is data, a calculation or a canvas (GP-39).
+For data, deal with these before trusting any cell (GP-59):
+
+| Hazard | What goes wrong | What to do |
+|---|---|---|
+| Two date systems | Dates counted from 1904 differ from those counted from 1900 by 1,462 days ([Microsoft](https://support.microsoft.com/en-us/office/date-systems-in-excel-e7fe7167-48a9-4b96-bb53-5612a800b487)) | Read the workbook's date setting, store it, convert to ISO dates |
+| False leap day | Excel treats 1900 as a leap year, so serial numbers before 1 March 1900 are one day off ([Microsoft](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year)) | Flag any date before 1 March 1900 |
+| Automatic conversion | Names that look like dates become dates. This affected gene names in 30.9% of 11,117 papers with such lists ([2021 study](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1008984)). Line tags and drawing numbers are open to the same fault | Read identifiers as text. Look for dates inside identifier columns |
+| Leading zeros | `00123` becomes `123` | Compare the length with other identifiers in the column |
+| Long numbers | Excel keeps 15 digits ([Microsoft](https://support.microsoft.com/en-us/office/excel-specifications-and-limits-1672b34d-7043-467e-8e27-269d656771c3)) | Any number with more than 15 digits is suspect. Go back to the source system |
+| Merged cells | Only the top-left cell holds the value; openpyxl gives `None` for the rest ([documentation](https://openpyxl.readthedocs.io/en/stable/api/openpyxl.cell.cell.html)) | Fill from the merged range and record that you did |
+| Two layouts for one report | One tool exports both a block layout and a flat table (failure E5) | Detect the layout from the header. One parser for each |
+
+If the damage happened before the file reached you, the original text is gone.
+Mark the column `suspect` and ask for the source export.
+
+### Large files: sample to guess, stream to check
+
+Guess the dialect from the start of the file. Check **every** row, one at a
+time (GP-60). Default samples are small: 20,480 rows in DuckDB
+([documentation](https://duckdb.org/docs/2.0/data/csv/auto_detection.html)) and
+100 rows in polars
+([documentation](https://docs.pola.rs/api/python/stable/reference/api/polars.scan_csv.html)).
+A fault after the sample goes unseen.
+
+Our own probe shows the cost of loading the whole file. On a 22 MB file of
+500,000 rows, the first version needed 277 MB of memory. Reading row by row
+needs 4 MB and gives the same result, including the one bad row at line
+480,002.
+
 ### ACE wave-2 CSV/delimited contract
 
 For [#53](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/53),
@@ -71,7 +157,8 @@ For [#53](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/53),
 repo-local probe for synthetic CSV and delimited fixtures. A usable row records
 delimiter, field counts, ragged-row evidence, numeric-column hints, a content
 digest, and a convention sidecar for units, sign conventions, coordinate frames,
-and producer quirks. `csv_table`, `delimited_table`, and `ragged_delimited` are
+and producer quirks. The probe also records the encoding and how it was decided;
+`assumed` means a person must confirm it. `csv_table`, `delimited_table`, and `ragged_delimited` are
 classifier values; they are separate from route targets.
 
 Ragged or unknown-convention rows are hard exclusions in #53, not failed
