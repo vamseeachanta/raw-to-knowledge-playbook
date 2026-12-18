@@ -29,7 +29,7 @@ evidences**, anchored in metadata. Ingestion therefore produces a
 ```yaml
 ---
 source_image: <archive filename>          # raw file stays off-repo
-source_sha256: <hash of the original>     # taken before any copy or edit
+source_token: <opaque reference>          # the file's hash stays in the private record
 captured: <date/time>
 captured_basis: <exif | log | document | estimated | unknown>
 utc_offset: <+hh:mm, or unknown>          # EXIF date alone has no time zone
@@ -119,7 +119,8 @@ Claims that conflict get the GP-10 treatment.
 
 ### File integrity and duplicates
 
-- **Hash the original before anything touches it.** A hash proves that a copy
+- **Hash the original before anything touches it,** and keep the hash in the
+  private record ([doc 07](07-data-governance.md)). A hash proves that a copy
   matches the original. It does not prove that the scene is true
   ([SWGDE 18-I-001](https://www.swgde.org/documents/published-complete-listing/18-i-001-best-practices-for-image-authentication/)).
 - **To show that a set existed by a certain date,** put the file hashes in one
