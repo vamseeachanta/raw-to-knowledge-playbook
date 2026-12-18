@@ -26,7 +26,7 @@ A tool earns **ADOPT** only if it clears all four gates:
 
 | Tool | License | Verdict | Why |
 |---|---|---|---|
-| **Docling** (IBM / Linux Foundation) | MIT (code), Apache-2.0 (VLM) | **ADOPT (re-confirmed 2026-12)** | Structured `DoclingDocument` output; permissive code; ahead of `find_tables()` on all four datasets of the one independent benchmark that ran both ([benchmark block](#born-digital-pdf-extractor-benchmark-2026-12)). An earlier version of this row quoted "97.9% cell accuracy": that was one table of 48 entries in a vendor-comparison blog, so it has been removed |
+| **Docling** (IBM / Linux Foundation) | MIT (code), Apache-2.0 (VLM), CDLA-Permissive-2.0 (table model weights) | **ADOPT (re-confirmed 2026-12)** | Structured `DoclingDocument` output; permissive code; ahead of `find_tables()` on all four datasets of the one independent benchmark that ran both ([benchmark block](#born-digital-pdf-extractor-benchmark-2026-12)). An earlier version of this row quoted "97.9% cell accuracy": that was one table of 48 entries in a vendor-comparison blog, so it has been removed |
 | **pdfplumber** | MIT | **ADOPT** | License-clean text + geometry; the natural permissive fallback to PyMuPDF |
 | **pypdf** | BSD-3 | **ADOPT** | PDF operations (split/merge); not an extractor |
 | **PyMuPDF** | ⚠️ **AGPL-3.0** | **KEEP, FLAGGED** | Fastest extractor (~8–12× pdfplumber) — fine for an internal, non-distributed pipeline, but AGPL obligations trigger on distribution or network service. Record in the license register; keep pdfplumber/Docling as the exit path |
@@ -79,9 +79,9 @@ units rows or merged cells in engineering standards, so the
 |---|---|---|---|---|---|
 | **PyMuPDF `find_tables()`** (baseline) | AGPL-3.0 | 2.3, 2026-12-18 | Table-BRGM **0.62**; PubTables 0.27; Table-arXiv 0.17; ICDAR-2013 0.49 | None for the newer `refine` option, which is off by default [9] | None: KEEP, FLAGGED |
 | **Docling** | MIT | 2.159.1, 2026-12-16 | Table-BRGM **0.79**; PubTables 0.86; Table-arXiv 0.69; ICDAR-2013 0.90 | TEDS 96.75 on PubTabNet, run by the authors on cropped table images [10] | None: ADOPT, with the false figure removed |
-| **Camelot** (lattice) | MIT | 2.2.0, 2026-11-21 | Table-BRGM **0.68**; PubTables 0.20; Table-arXiv 0.13; ICDAR-2013 0.50 (tool version not stated) | ML flavor in v2: TEDS about 0.20 to 0.37 on borderless FinTabNet tables, maintainers' figure [11] | None: pilot first |
-| **MinerU** | Apache-2.0 plus extra terms | 4.4.6, 2026-12-13 | Not tested | Table TEDS 88.22 on OmniDocBench, run by the authors [12] | None: EVALUATE |
-| **gmft** | MIT | 0.4.4, 2026-07-24 | Not tested | None published. The model underneath scores GriTS 0.975 on complex PubMed tables, and 69% of those tables have every cell right (authors' figures) [13] | Down: ADOPT to EVALUATE |
+| **Camelot** (lattice) | MIT | 2.2.0, 2026-11-21 | Table-BRGM **0.68**; PubTables 0.20; Table-arXiv 0.13; ICDAR-2013 0.50 (tool version not stated) | ML flavor in v2: TEDS about 0.37 on borderless FinTabNet tables, against about 0.20 for its other borderless flavors; maintainers' figures [11] | None: pilot first |
+| **MinerU** | Apache-2.0 plus extra terms | 4.4.6, 2026-12-13 | Not tested | MinerU2.5 vision model: table TEDS 88.22 on OmniDocBench, run by the authors [12]. The older pipeline mode scores lower | None: EVALUATE |
+| **gmft** | MIT | 0.4.4, 2026-07-24 | Not tested | None published. The original Table-Transformer model scored GriTS 0.975 for structure on complex tables in its own test set, with every cell right in 69% of them (authors' figures) [13]. gmft uses its model family; later weights were not measured there | Down: ADOPT to EVALUATE |
 
 How to read the table:
 
