@@ -96,7 +96,7 @@ with two branches and 23,147 rows:
 **Use an event log.** Each decision adds one line. Nothing is rewritten:
 
 ```json
-{"event_id": "<hash of the other fields>", "table_id": "T000123", "at": "2026-12-18T10:00:00Z", "by": "<role>", "parse_status": "verified", "defect_class": null, "source_sha256": "<hash>"}
+{"event_id": "<hash of the other fields>", "table_id": "T000123", "at": "2026-12-18T10:00:00Z", "by": "<role>", "parse_status": "verified", "defect_class": null, "source_token": "<opaque source token>"}
 ```
 
 - Current status is a replay: drop repeated `event_id` values, sort by `at`
@@ -108,6 +108,9 @@ with two branches and 23,147 rows:
   ([JSON Lines](https://jsonlines.org/)), which removes failure B4.
 - A check in the pull request rejects any change that edits or deletes an
   existing line.
+- `source_token` is an opaque reference. The digest of a private source file
+  stays in the private record, as [doc 07](07-data-governance.md) requires; it
+  never appears in a public log, table or chunk.
 
 **What do mature tools do?** They split into two groups, and neither does both
 jobs. Tools built on text files, such as Beancount, keep records reviewable.
@@ -126,7 +129,7 @@ candidate tables, of which 8,411 passed the structure check.
 Build one Parquet or SQLite copy for analysis. A table with its own columns
 does not fit a shared schema, so store the copy in long form: `table_id`,
 `row`, `column`, `value_text`, `value_number`, `unit`, `parse_status`,
-`source_sha256`. Many tiny Parquet files would be the worst of both: not
+`source_token`. Many tiny Parquet files would be the worst of both: not
 reviewable, and far below the file size Parquet is designed for.
 
 Do not put reviewed tables in Git LFS. LFS keeps a pointer in the repository
@@ -152,7 +155,7 @@ do, so start with the simplest.
 | Parquet | Apache-2.0 format | Moving chunks between tools; no search of its own |
 | JSONL | Text | Test sets and debugging |
 
-Each chunk carries `citation_id`, `parse_status`, `source_sha256` and the build
+Each chunk carries `citation_id`, `parse_status`, `source_token` and the build
 commit. A chunk without them is not loaded.
 
 ## 6. Frontmatter schema and citation IDs
