@@ -67,11 +67,11 @@ record it in the license register alongside the PyMuPDF/AGPL flag.
 
 | Tool | License | Verdict | Why |
 |---|---|---|---|
-| **PaddleOCR / PP-StructureV3** | Apache-2.0 | **ADOPT** | Best permissive accuracy incl. table/layout structure (96.3% OmniDocBench); only friction is the PaddlePaddle dependency |
+| **PaddleOCR / PP-StructureV3** | Apache-2.0 | **ADOPT** | Permissive table and layout structure with built-in orientation correction; OmniDocBench v1.5 overall 86.73, table TEDS 81.68 ([PaddleOCR authors](https://arxiv.org/abs/2510.14528)). An earlier version of this row quoted 96.3%, which belongs to a different model, PaddleOCR-VL-1.6. Only friction is the PaddlePaddle dependency |
 | **Tesseract** | Apache-2.0 | **ADOPT (baseline)** | Mature CPU fallback for clean printed text |
-| **docTR** | Apache-2.0 | EVALUATE | Fully-permissive modular alternative if the Paddle dep is unwanted |
-| **olmOCR** (AllenAI) | Apache-2.0 | EVALUATE | Top-tier VLM OCR (equations, hard scans); needs ≥12 GB GPU |
-| **OpenCV** preprocessing | Apache-2.0 | **ADOPT** | Deskew/denoise + **Laplacian-variance blur gate** — a cheap, defensible "scan too blurry → stays provisional" signal |
+| **docTR** | Apache-2.0 | EVALUATE | Fully-permissive modular alternative if the Paddle dep is unwanted; confidence scores better calibrated than PaddleOCR's on receipts ([arXiv 2409.04117](https://arxiv.org/abs/2409.04117)) |
+| **olmOCR** (AllenAI) | Apache-2.0 | EVALUATE | Strong VLM OCR (equations, hard scans); needs ≥12 GB GPU (not re-checked). Last release 2026-03, so it now misses the six-month maintenance gate |
+| **OpenCV** preprocessing | Apache-2.0 | **ADOPT** | Deskew/denoise + **Laplacian-variance blur score** — a cheap signal for sorting scans. No validated cut-off is published: set it on your own scans ([doc 11](11-imagery-and-scans.md#what-the-evidence-supports-checked-2026-12)) |
 | **surya** | ⚠️ weights free <$5M revenue | EVALUATE | Excellent, but revenue-thresholded weights — check applicability |
 | **unpaper** | ⛔ GPL-2.0 | CLI-only if at all | OpenCV covers the need permissively |
 | **Nougat** (Meta) | ⛔ NC weights, abandoned | AVOID | Superseded |
@@ -111,7 +111,7 @@ ported Python is hand/agent-written and verified against the oracle on
 
 | Tool | License | Verdict | Why |
 |---|---|---|---|
-| **ImageHash** | BSD-2 | **ADOPT** | Perceptual hashing (pHash + Hamming threshold) for dated-series dedup |
+| **ImageHash** | BSD-2 | **ADOPT** | Perceptual hashing to find copies of one frame. Publishes no distance limit; calibrate it, and never use it to thin a dated series ([doc 11](11-imagery-and-scans.md#file-integrity-and-duplicates)) |
 | **Pillow / ExifRead** | MIT-CMU / BSD-3 | **ADOPT** | In-process EXIF capture metadata |
 | **ExifTool** | ⚠️ GPL or Artistic | ADOPT as separate process | Gold standard for full IPTC/XMP/GPS; process isolation keeps our code clear |
 | **Qwen-VL family** (open VLM) | Apache-2.0 | **ADOPT (self-host track)** | Strongest open VLM for on-prem photo description of confidential archives |
