@@ -125,24 +125,126 @@ structure, style conventions) often as reusable as the content.
   decisions. Capture or consciously discard them — never silently lose
   them.
 
+### What a plain text extract misses (checked 2026-12)
+
+This section answers
+[issue #7](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/7).
+
+**Run a census of the file before trusting the text.**
+[`examples/office-census`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/tree/main/examples/office-census)
+counts every item in the table below straight from the ZIP container, with no
+Office library (GP-48). On a public sample with one tracked insertion, text
+read the usual way, from direct runs only, lost 13 of 44 characters.
+
+| Hazard | What goes wrong | What to do |
+|---|---|---|
+| Clause numbers | Word works out list numbers when it displays the page. The paragraph text does not hold them. python-docx has no call that returns them ([issue 180](https://github.com/python-openxml/python-docx/issues/180)), and Docling rebuilds some wrongly ([issue 5901](https://github.com/docling-project/docling/issues/5901)) | For a numbered specification, export to PDF from Word or LibreOffice and take the numbers from there. Match them to the text. Never cite a rebuilt number unchecked |
+| Cross-references, dates, page numbers | These are fields with a stored result. Word refreshes `REF`, `PAGEREF`, `DATE` and similar only on print or preview ([Microsoft](https://support.microsoft.com/en-us/topic/some-fields-are-updated-while-other-fields-are-not-eb3ad53a-328b-a3b4-91c6-28a84001855f), written for older versions). "See clause 3.2" may be out of date | Record the field code with the shown text. Check that the target exists |
+| Tracked insertions | python-docx `paragraph.text` reads direct runs and hyperlinks only, so inserted text is missing from it | Read the XML, or use pandoc (below) |
+| Tracked deletions | Deleted text is stored in another element and disappears without notice | Keep it as review history, marked as deleted. Never mix it into the current text |
+| Content controls | Text inside a form field or document-property box sits one level down. Readers drop it in some places ([issue 5330](https://github.com/docling-project/docling/issues/5330)) | Compare the character count of the extract with the census |
+| Embedded files | An Excel sheet or drawing is a separate part of the package, shown only as a picture | List every part under `word/embeddings/`. Send workbooks to the Excel lane |
+
+**Choosing a reader.** Use python-docx for tables and styles. Use
+`pandoc --track-changes=all` when review history matters: it keeps insertions,
+deletions and comments with author and time
+([manual](https://pandoc.org/MANUAL.html)). pandoc is GPL, so run it as a
+separate process. mammoth turns styles into clean structure, but hides comments
+unless told otherwise. python-docx 1.2.0 added support for comments, not for
+tracked changes.
+
+**Review history record.** Store one row per change: `document`, `location`,
+`type` (inserted, deleted, comment), `author_role`, `date`, `text`. Names of
+people are personal data. Replace them with a role before anything leaves the
+private store.
+
+**Finding the report template.** No published method was found for deriving a
+section template from a family of Word reports. Use this simple one and treat
+its result as provisional:
+
+1. Take at least five reports of one family.
+2. List the heading styles and heading texts of each, in order, without
+   numbers, dates and project names.
+3. Mark a section *required* if it is in every report, *common* if in more than
+   half, and *local* otherwise.
+4. Text that is identical in more than half of the reports is boilerplate.
+   Screen it for client wording before storing it.
+5. A person who writes these reports approves the template.
+
 ## PowerPoint decks (the reporting-concepts lane)
 
 Decks carry the least verbatim data and the most **distilled reporting
-concepts**: what gets summarized, in what order, with what visuals. This
-lane is the least mature in our practice — treat the guidance below as
-design intent pending field validation (per
-[CONTRIBUTING.md](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/CONTRIBUTING.md), it graduates to a GP only with
-evidence).
+concepts**: what gets summarized, in what order, with what visuals. Reading
+the content of a deck (D1) is now a defined, tested step. Extracting reporting
+concepts (D3) is still design intent: no field evidence yet, so it has no GP
+(per
+[CONTRIBUTING.md](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/CONTRIBUTING.md)).
 
-- **Content (D1):** slide text + speaker notes (notes often contain the
-  real explanation); tables on slides are usually pasted images → route to
-  the vision lane, same as PDF figures.
+- **Content (D1):** slide text + speaker notes; tables on slides are often
+  pasted images → route to the vision lane, same as PDF figures.
 - **Format (D3) is the prize:** the narrative skeleton (problem → method →
   results → recommendation), the chart types chosen per result kind, and
   the summary-table layouts are reusable *reporting templates*. Extract
   them as named report concepts, not as one-off slide dumps.
 - Junk filter applies double: most decks are presentation-of-record;
   ingest the few that define how results should be communicated.
+
+### Read the file before using vision (checked 2026-12)
+
+This section answers
+[issue #8](https://github.com/vamseeachanta/raw-to-knowledge-playbook/issues/8).
+
+**A native PowerPoint chart needs no vision model.** Its plotted values are
+stored in the chart part of the file, with a link to an embedded or external
+workbook. The
+[`examples/office-census`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/tree/main/examples/office-census)
+script reads them directly. Only charts pasted as pictures go to the vision
+lane.
+
+| On the slide | Where the content is | Lane |
+|---|---|---|
+| Native chart | Cached values in the chart part, plus the workbook | Read directly. Record whether the workbook is embedded or linked; if linked, the cache may be the only copy and may be old |
+| Native table | Slide XML | Read directly, enter as provisional |
+| SmartArt | Separate diagram part. python-pptx does not support it ([issue 83](https://github.com/scanny/python-pptx/issues/83)) | Read the words from the diagram part. The arrows and layout need vision |
+| Grouped shapes | Inside the group, so a flat walk misses them | Walk into every group |
+| Alternate content | Two versions of one object. python-pptx ignores it ([issue 621](https://github.com/scanny/python-pptx/issues/621)) | Read the container. Keep one version and say which |
+| Pasted chart, table or diagram | Pixels | Vision lane. Output is provisional |
+| Speaker notes | Notes part of each slide | Always extract and link to the slide. No study was found that measures how often notes hold the real explanation, so record the share of slides with notes |
+| Hidden slide | Slide XML, marked hidden | Extract and label `hidden` |
+
+**How far to trust vision on a pasted chart.** Not far. A model that scored
+90.5% on an older chart-question test scored 55.8% on a more realistic one
+([ChartQAPro, 2025](https://arxiv.org/abs/2504.05506)). Both test answers to
+questions, not recovery of the numbers. Ask for the source file first.
+
+### Recording a reporting concept
+
+No published classification of engineering report slides was found, and vision
+models do not reliably recover the story order of a deck
+([VLM-SlideEval, 2025](https://arxiv.org/abs/2510.22045)). So the script
+supplies the facts and a person names the concept:
+
+```yaml
+concept: <short name, e.g. "weather window summary">
+question_answered: <the question a reader brings to this slide group>
+position: <problem | method | results | recommendation | appendix>
+slides: [<slide numbers>]
+inputs: [<each quantity, with unit>]
+visual: <chart type or table layout>
+caption_pattern: <sentence shape, with placeholders>
+seen_in: <number of independent decks>
+status: <candidate | approved>
+approved_by: <role>
+```
+
+A concept stays `candidate` until it appears in at least three independent
+decks and a person approves it. Remove client names, logos and project values
+first.
+
+**Choosing which decks to read.** Remove near-duplicate decks by comparing
+slide text. Keep the latest version. Then rank by the number of slides whose
+layout or chart pattern recurs in other decks. These are planning rules; no
+study of deck selection was found.
 
 ---
 
