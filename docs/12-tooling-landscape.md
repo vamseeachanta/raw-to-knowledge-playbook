@@ -102,14 +102,15 @@ cached values are known good.
 
 ### Excel formula evaluators (2026-12)
 
-Checked 2026-12-18. Function counts are the authors' own and say how many
-functions exist, not how many match Excel.
+Checked 2026-12-18. Function counts are the authors' own, except IronCalc's,
+which is our count of its documentation pages. They say how many functions
+exist, not how many match Excel.
 
 | Engine | License | Latest release | Stated functions | Circular references | Dynamic arrays |
 |---|---|---|---|---|---|
 | formulas (Python) | EUPL-1.1 | 1.3.4, 2026-03 | 483 of 536 | Yes, optional | Not stated |
 | LibreOffice Calc | MPL-2.0 | Not checked | Not stated | Yes, optional | Not checked |
-| Formualizer (Rust, Python) | Apache-2.0 / MIT | 0.18.0, 2026-12 | 400+ | Yes | README says yes; its own test notes list them as skipped |
+| Formualizer (Rust, Python) | Apache-2.0 / MIT | 0.18.0, 2026-12 | 400+ | Yes | README says yes; its test notes, which may be older, list them as skipped |
 | IronCalc (Rust) | Apache-2.0 / MIT | 0.9.1, 2026-10 | About 460 documented | No: reports an error | Not checked |
 | Apache POI (Java) | Apache-2.0 | 6.0.1 | 280 can be evaluated | Not checked | Not checked |
 | HyperFormula (JavaScript) | ⛔ **Proprietary from 4.0.0** (2026-12-02); GPL-3.0 before | 4.0.0, 2026-12 | 433 of 515 | No: reports an error | Partial |

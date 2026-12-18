@@ -139,8 +139,8 @@ running the workbook, then write and test the replacement.
 
 **Model-written ports.** No published test was found that measures how
 faithfully a language model turns a workbook into code. The nearest test asks
-models to edit spreadsheets; in 2024 they passed 0.05% to 23.65% of tasks when
-every test case had to pass
+models to edit spreadsheets; in 2024 the best model solved about 15% of tasks
+when every test case had to pass
 ([SpreadsheetBench](https://arxiv.org/abs/2406.14991)). Models have improved
 since. The lesson that lasts is the scoring: run the code against hidden cases.
 
