@@ -119,7 +119,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[DOCX] --> B[Parse XML structure<br>python-docx / stdlib zip fallback]
+    A[DOCX] --> A1[Container census — GP-48<br>revisions, comments, fields,<br>numbering, embedded files]
+    A1 --> B[Parse XML structure<br>python-docx / stdlib zip fallback]
+    A1 -- numbered clauses --> N[Take clause numbers<br>from a rendered PDF copy]
+    N --> C
     B --> C[Prose → L1 parts<br>with heading hierarchy]
     B --> D[Tables → explicit XML structures<br>still enter provisional]
     B --> E[Tracked changes + comments:<br>capture or consciously discard]
@@ -136,12 +139,13 @@ flowchart TD
 flowchart TD
     A[PPTX] --> B{Selective filter:<br>does this deck define how<br>results are communicated?}
     B -- no --> Z[L0 stub or skip]
-    B -- yes --> C[Slide text + speaker notes<br>notes often hold the real explanation]
-    C --> D{Tables?}
+    B -- yes --> B1[Container census — GP-48<br>charts, SmartArt, groups,<br>notes, hidden slides]
+    B1 --> C[Slide text + speaker notes<br>linked to their slide]
+    B1 --> D{Tables and charts?}
     D -- pasted images --> E[Vision lane<br>same as PDF figures]
-    D -- native --> F[Provisional CSVs]
+    D -- native --> F[Read values from the file<br>→ provisional CSVs]
     C --> G[Extract narrative skeleton — D3<br>problem → method → results →<br>recommendation + chart choices]
-    G --> H[Named reporting concepts<br>not one-off slide dumps]
+    G --> H[Named reporting concepts<br>candidate until seen in 3 decks<br>and approved by a person]
 ```
 
 ## 8. Solver input deck — [doc 10]
