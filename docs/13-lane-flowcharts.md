@@ -52,16 +52,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[Image-only PDF / scan] --> B[Quality gate<br>OpenCV blur score, deskew]
+    A[Image-only PDF / scan] --> B[Correct orientation, deskew<br>blur score vs limit set on own scans]
     B -- too poor --> Z[L0 metadata stub<br>+ source pointer]
     B --> C{Content value<br>justifies OCR?}
     C -- no --> Z
     C -- yes --> D[OCR<br>output labeled ocr-interpreted<br>NEVER raw-extracted — GP-38]
-    D --> E[Declare extraction_estimate<br>record extraction_yield]
+    D --> E[Declare extraction_estimate<br>record extraction_yield<br>confidence sorts review only]
     D --> F{Tables present?}
     F -- yes --> G[Enter verification queue<br>expect high reject rate]
     G -- high-value table --> H[Manual digitization<br>+ vision verification]
-    F -- drawing --> I[Describe: title block verbatim,<br>revision, what it depicts]
+    F -- drawing --> I[Locate title block, read the crop,<br>check number + revision exactly,<br>describe what it depicts]
     E & H & I --> J[Wiki pages marked<br>as interpretation]
 ```
 
@@ -69,14 +69,17 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[Photo] --> B[Extract capture metadata<br>EXIF: date, location]
-    B --> C[Perceptual-hash dedup<br>against existing series]
-    C -- near-duplicate --> Z[Link to existing frame]
+    A[Photo] --> A1[Hash the original file]
+    A1 --> B[Capture metadata: date, location<br>record where each came from]
+    B --> C{Near-duplicate by<br>perceptual hash?}
+    C -- "yes, same capture time" --> Z[Link to existing frame]
+    C -- "yes, different time" --> D
     C -- new --> D[Vision description record:<br>falsifiable observations — GP-10/38<br>verbatim legible text<br>uncertainties listed]
-    D --> E[Separate observation<br>from inference]
-    E --> F[Independent 2nd description<br>adversarial spot-check]
-    F -- conflict --> G[Prefer verdict citing<br>falsifiable specifics]
-    F -- agree --> H[Description record published<br>extraction_policy: described]
+    D --> E[Split into single-fact claims<br>observation or inference]
+    E --> F[Second reader checks each claim<br>against the image]
+    F -- "not supported / cannot tell" --> G[Keep in record, marked<br>not published]
+    F -- supported --> P[Person checks safety and cost claims<br>+ random sample for omissions]
+    P --> H[Description record published<br>extraction_policy: described]
     H --> I[Dated-series index<br>evidence timeline]
 ```
 
