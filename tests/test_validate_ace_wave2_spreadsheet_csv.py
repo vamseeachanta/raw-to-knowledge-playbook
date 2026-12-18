@@ -250,6 +250,51 @@ class AceWave2SpreadsheetCsvTests(unittest.TestCase):
 
             self.assertEqual(";", helper.probe_csv(path)["delimiter"])
 
+    def test_csv_probe_detects_encoding_without_replacing_characters(self):
+        helper = load_csv_helper()
+        text = "id,temp °C\n1,20\n2,21\n"
+
+        for codec, expected, basis in [
+            ("utf-8", "utf-8", "whole file is valid UTF-8"),
+            ("utf-8-sig", "utf-8-sig", "byte-order mark"),
+            ("utf-16", "utf-16", "byte-order mark"),
+            ("utf-16-le", "utf-16-le", "NUL pattern"),
+            ("utf-16-be", "utf-16-be", "NUL pattern"),
+            ("utf-32", "utf-32", "byte-order mark"),
+            ("cp1252", "latin-1", "assumed: not valid UTF-8"),
+        ]:
+            with self.subTest(codec=codec), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "data.csv"
+                path.write_bytes(text.encode(codec))
+                probe = helper.probe_csv(path)
+                self.assertEqual((expected, basis), (probe["encoding"], probe["encoding_basis"]))
+                self.assertEqual(["id", "temp °C"], probe["header"])
+                self.assertEqual(["id", "temp °C"], probe["numeric_columns"])
+
+    def test_csv_probe_keeps_line_breaks_inside_cells(self):
+        helper = load_csv_helper()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "breaks.csv"
+            path.write_bytes('id,"load\nkN",note\n1,5,a\u2028b\n2,6,c\n'.encode("utf-8"))
+            probe = helper.probe_csv(path)
+
+        self.assertEqual(["id", "load\nkN", "note"], probe["header"])
+        self.assertEqual(2, probe["row_count"])
+        self.assertEqual([], probe["ragged_rows"])
+
+    def test_csv_probe_checks_rows_after_the_sample(self):
+        helper = load_csv_helper()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "long.csv"
+            rows = ["id,load"] + [f"{i},{i}.5" for i in range(30000)] + ["30000,1.5,extra", "30001,n/a"]
+            path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            probe = helper.probe_csv(path)
+
+        self.assertEqual([{"row_number": 30002, "field_count": 3, "expected_field_count": 2}], probe["ragged_rows"])
+        self.assertEqual(["id"], probe["numeric_columns"])
+
     def test_csv_convention_sidecar_required(self):
         validator = load_validator()
         helper = load_csv_helper()

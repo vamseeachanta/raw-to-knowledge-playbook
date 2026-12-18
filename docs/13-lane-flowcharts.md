@@ -103,14 +103,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[Delimited file / data export] --> B[Probe dialect — GP-32<br>delimiter, quoting, encoding,<br>line endings - CleverCSV-class]
+    A[Delimited file / data export] -- delimited --> B[Probe dialect — GP-32<br>delimiter, quoting, encoding,<br>line endings - CleverCSV-class]
+    A -- Excel data --> X[Clear Excel hazards — GP-59<br>date system, conversions,<br>merged cells]
+    X --> C
     B --> C{Known export family?}
     C -- new layout --> D[Single-shot: learn layout<br>auto-detect by header inspection]
-    C -- known --> E[Field-count validation<br>per row vs header — GP-32]
+    C -- known --> E[Field-count validation<br>every row, streamed — GP-32/60]
     D --> E
     E -- mismatch --> Z[Quarantine row + reason]
     E --> F[Content-parity check<br>cell hashes, not row counts — GP-33]
-    F --> G[Convention sidecar — GP-34<br>units, signs, frames<br>frictionless-class schema]
+    F --> G[Convention sidecar — GP-34/57/58<br>unit, sign and frame as fixed fields<br>in a Frictionless schema]
     G --> H[Schema asserts in pipeline<br>pandera-class]
     H --> I[Dataset published with<br>provenance + sidecar]
 ```

@@ -374,6 +374,42 @@ ledger surfaced with results; outputs pass physical-range and coverage
 gates before anyone consumes them. (Defaults are fine when recorded,
 forbidden when silent.)
 
+**GP-57 — Pick the sidecar standard by its validator, and add the physical
+fields yourself.**
+Why: none of Frictionless Table Schema, CSVW or Parquet has a field for unit,
+sign or frame; the CSVW specification says units are not part of its model. In
+a published test of 16
+CSV systems, none handled several header rows, so the header cannot be left to
+a tool either.
+Apply: default to a Frictionless Table Schema file per dataset, checked in CI;
+state the header row in it; add `unit`, `positive` and `frame`. Never rely on
+a Parquet schema alone for physical meaning.
+
+**GP-58 — Declare sign and frame as fields with fixed values, not prose.**
+Why: the flipped moments behind GP-34 came from a convention nobody had written
+down. A sentence in a README cannot be tested. The CF Conventions show that a
+field can: `positive` takes only `up` or `down`, and it overrides a name that
+suggests otherwise.
+Apply: give each numeric column a unit that parses, and a sign and frame from a
+list kept in the repo; write `not_applicable` where there is none; fail
+ingestion when a field is blank.
+
+**GP-59 — Clear the Excel hazards before trusting a cell.**
+Why: the two Excel date systems differ by 1,462 days; automatic conversion
+damaged gene names in 30.9% of 11,117 published papers with such lists; merged
+cells return one value and blanks.
+Apply: classify the workbook first (GP-39); record the date system and convert
+to ISO dates; read identifiers as text; fill merged ranges on purpose; mark a
+column `suspect` when the source was already converted.
+
+**GP-60 — Sample to guess the dialect; stream to check every row.**
+Why: our first CSV probe loaded the whole file and needed 277 MB of memory for
+a 22 MB file. The row-by-row version needs 4 MB and still finds a bad row at
+row 480,002, far past the 20,480 rows a common tool samples.
+Apply: detect the dialect on the head of the file; run field-count, type and
+hash checks over every row without loading the file; report rows checked next
+to rows present.
+
 ## Imagery & scans
 
 **GP-38 — Images are described, never "extracted"; label the
@@ -503,4 +539,4 @@ claim until its load-bearing facts are checked.
 
 ---
 
-*Next ID: GP-57.*
+*Next ID: GP-61.*

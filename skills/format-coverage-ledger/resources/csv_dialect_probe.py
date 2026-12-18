@@ -2,43 +2,105 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import csv
 import hashlib
+import io
 import json
 from pathlib import Path
 from typing import Any
 
 
 COMMON_DELIMITERS = [",", ";", "\t", "|"]
+CHUNK_BYTES = 1 << 20
+SAMPLE_CHARS = 1 << 16
+# UTF-32 comes first: its little-endian mark starts with the UTF-16 one.
+BYTE_ORDER_MARKS = [
+    (codecs.BOM_UTF32_LE, "utf-32"),
+    (codecs.BOM_UTF32_BE, "utf-32"),
+    (codecs.BOM_UTF8, "utf-8-sig"),
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
+]
 
 
 def probe_csv(path: str | Path) -> dict[str, Any]:
+    """Check every row. Rows are streamed, so memory does not grow with the cell contents."""
     source = Path(path)
-    data = source.read_bytes()
-    text = data.decode("utf-8", errors="replace")
-    delimiter = _detect_delimiter(text)
-    rows = list(csv.reader(text.splitlines(), delimiter=delimiter))
-    header = rows[0] if rows else []
-    expected_width = len(header)
-    ragged_rows = [
-        {"row_number": index + 1, "field_count": len(row), "expected_field_count": expected_width}
-        for index, row in enumerate(rows[1:], start=1)
-        if len(row) != expected_width
-    ]
+    digest, encoding, encoding_basis = _scan_bytes(source)
+    with source.open(encoding=encoding, newline="") as handle:
+        sample = handle.read(SAMPLE_CHARS)
+        delimiter = _detect_delimiter(sample)
+        handle.seek(0)
+        header: list[str] = []
+        field_counts: list[int] = []
+        ragged_rows: list[dict[str, int]] = []
+        has_value: list[bool] = []
+        all_numeric: list[bool] = []
+        for index, row in enumerate(csv.reader(handle, delimiter=delimiter)):
+            field_counts.append(len(row))
+            if index == 0:
+                header = row
+                has_value = [False] * len(header)
+                all_numeric = [True] * len(header)
+                continue
+            if len(row) != len(header):
+                ragged_rows.append(
+                    {"row_number": index + 1, "field_count": len(row), "expected_field_count": len(header)}
+                )
+            for column, value in enumerate(row[: len(header)]):
+                if value != "":
+                    has_value[column] = True
+                    if all_numeric[column] and not _is_number(value):
+                        all_numeric[column] = False
     return {
         "path": source.name,
         "delimiter": delimiter,
         "quotechar": '"',
-        "encoding": "utf-8",
-        "line_ending": _line_ending(text),
+        "encoding": encoding,
+        "encoding_basis": encoding_basis,
+        "line_ending": _line_ending(sample),
         "header": header,
-        "row_count": max(0, len(rows) - 1),
-        "expected_field_count": expected_width,
-        "field_counts": [len(row) for row in rows],
+        "row_count": max(0, len(field_counts) - 1),
+        "expected_field_count": len(header),
+        "field_counts": field_counts,
         "ragged_rows": ragged_rows,
-        "content_digest": hashlib.sha256(data).hexdigest(),
-        "numeric_columns": _numeric_columns(header, rows[1:]),
+        "content_digest": digest,
+        "numeric_columns": [name for i, name in enumerate(header) if has_value[i] and all_numeric[i]],
     }
+
+
+def _scan_bytes(source: Path) -> tuple[str, str, str]:
+    """Return the SHA-256, the encoding, and how the encoding was decided."""
+    digest = hashlib.sha256()
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    valid_utf8 = True
+    head = b""
+    with source.open("rb") as handle:
+        while chunk := handle.read(CHUNK_BYTES):
+            head = head or chunk
+            digest.update(chunk)
+            if valid_utf8:
+                try:
+                    decoder.decode(chunk)
+                except UnicodeDecodeError:
+                    valid_utf8 = False
+    if valid_utf8:
+        try:
+            decoder.decode(b"", final=True)
+        except UnicodeDecodeError:
+            valid_utf8 = False
+    for mark, encoding in BYTE_ORDER_MARKS:
+        if head.startswith(mark):
+            return digest.hexdigest(), encoding, "byte-order mark"
+    # Latin text stored as UTF-16 has a NUL in every second byte: odd places when little-endian.
+    nul_even, nul_odd = head[0::2].count(0), head[1::2].count(0)
+    if max(nul_even, nul_odd) > len(head) // 5:
+        return digest.hexdigest(), "utf-16-le" if nul_odd > nul_even else "utf-16-be", "NUL pattern"
+    if valid_utf8:
+        return digest.hexdigest(), "utf-8", "whole file is valid UTF-8"
+    # Latin-1 accepts every byte, so this never fails, but it is a guess a person must confirm.
+    return digest.hexdigest(), "latin-1", "assumed: not valid UTF-8"
 
 
 def validate_convention_sidecar(probe: dict[str, Any], sidecar: dict[str, Any] | None) -> list[str]:
@@ -59,7 +121,7 @@ def validate_convention_sidecar(probe: dict[str, Any], sidecar: dict[str, Any] |
 
 
 def _detect_delimiter(text: str) -> str:
-    sample = "\n".join(text.splitlines()[:10])
+    sample = "".join(io.StringIO(text, newline="").readlines()[:10])
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters="".join(COMMON_DELIMITERS))
         if dialect.delimiter in COMMON_DELIMITERS:
@@ -71,7 +133,7 @@ def _detect_delimiter(text: str) -> str:
 
 
 def _delimiter_score(text: str, delimiter: str) -> tuple[int, int, int]:
-    rows = list(csv.reader(text.splitlines(), delimiter=delimiter))
+    rows = list(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter))
     widths = [len(row) for row in rows if row]
     if not widths:
         return (0, 0, 0)
@@ -87,15 +149,6 @@ def _line_ending(text: str) -> str:
     if "\r" in text:
         return "CR"
     return "LF"
-
-
-def _numeric_columns(header: list[str], data_rows: list[list[str]]) -> list[str]:
-    numeric: list[str] = []
-    for index, name in enumerate(header):
-        values = [row[index] for row in data_rows if index < len(row) and row[index] != ""]
-        if values and all(_is_number(value) for value in values):
-            numeric.append(name)
-    return numeric
 
 
 def _is_number(value: str) -> bool:

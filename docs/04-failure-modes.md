@@ -69,6 +69,13 @@ them all.
 | E5 | **One parser, two export formats** | Solvers emit native (block-marked, multi-sheet) and pipeline (clean-column) formats for the same data | Parse failures on the second variant | One parser per format, auto-detected by header inspection, never filename |
 | E6 | **Block-marked listing parsed as flat table** | Text header rows delimit matrix blocks (e.g., per-frequency); flat parse interleaves headers with values | Value-range audit | Block-aware parsing; same defect class as A8 arriving through a "clean" channel |
 | E7 | **Silent solver-input defaults** | Parser injected engineering defaults with no record | Provenance audit | Assumption ledger; defaults recorded and surfaced or refused (GP-37) |
+| E8 | **Excel date system mismatch** — dates off by 1,462 days | Reader ignores the workbook's 1904 setting | Check one known date per workbook | Store the date system; convert to ISO dates (GP-59) |
+| E9 | **Merged-cell values dropped** — blanks where a label applied to several rows | Reader returns the value for the top-left cell only | Compare merged ranges with blank cells | Fill from the merged range and record it (GP-59) |
+| E10 | **Automatic conversion** — identifiers turned into dates, leading zeros lost, long numbers rounded | Spreadsheet guesses a type on open or import | Dates or rounded numbers inside identifier columns | Read as text, then type against the schema (GP-57, GP-59) |
+| E11 | **Wrong header row** — column names or the first rows are wrong | Preamble or several header rows assumed to be one | Field-count audit; header compared with the sidecar | State the header row in the sidecar (GP-57) |
+| E12 | **Whole file loaded to check it** — out of memory, or only the head is checked | Validator reads everything first, or trusts a sample | Memory record; rows checked against rows present | Sample for the dialect, stream for the checks (GP-60) |
+| E13 | **Convention stated in prose or nowhere** — the sign or frame cannot be checked | No fixed field for it in the sidecar | Gate: every numeric column has unit, sign and frame | Typed fields with a fixed list of values (GP-58) |
+| E14 | **Wrong encoding assumed** — garbled header, or a symbol such as ° silently replaced | Parser assumes UTF-8 and replaces what it cannot read. Found in our own probe | Byte-order mark, NUL pattern and strict decoding | Detect the encoding; never decode with replacement; record how it was decided (GP-32) |
 
 ## F. Raw-archive ingestion & source-extract-fidelity defects (mixed office formats)
 

@@ -100,12 +100,23 @@ ported Python is hand/agent-written and verified against the oracle on
 
 | Tool | License | Verdict | Why |
 |---|---|---|---|
-| **CleverCSV** | MIT | **ADOPT** | Research-grade dialect detection (~97%, +21% over stdlib `Sniffer`) — the front door for every delimited file (GP-32 automated) |
-| **frictionless-py** | MIT | **ADOPT** | Table Schema + Data Package **metadata sidecars** — a standard for exactly our GP-34 convention sidecar |
+| **CleverCSV** | MIT | **ADOPT** (0.8.5, 2026-05) | Research-grade dialect detection: 97% over two sets of real files, 93.8% on the harder one; 21% better than stdlib `Sniffer` on *messy* files only (authors' figures) — the front door for every delimited file (GP-32 automated). Does not find preambles or multi-row headers |
+| **frictionless-py** | MIT | **ADOPT** (5.21.0, 2026-10) | Table Schema + Data Package **metadata sidecars**. Has no field for unit, sign or frame, so add ours ([doc 10](10-structured-data-and-model-files.md#the-sidecar-standard-frictionless-by-default)) |
 | **pandera** | MIT | **ADOPT** | Lightweight in-pipeline dataframe schema asserts |
 | **csvkit** | MIT | ADOPT (CLI tier) | Shell-level inspection/wrangling |
 | **Great Expectations** | Apache-2.0 | EVALUATE | Heavyweight; only if a governed expectation catalog is needed |
 | **visions** | ⚠️ BSD-4 (advertising clause) | EVALUATE | Type inference; minor compliance friction |
+| **Pint** | BSD-3 | **ADOPT for unit checks** (0.26.2, 2026-10) | Parses and converts unit strings. Records no sign or frame, and no accuracy figure exists for messy column names |
+| **DuckDB** | MIT | EVALUATE | Fast CSV and Parquet queries. On the [Pollock](https://github.com/HPI-Information-Systems/Pollock) test, version 1.2 in automatic mode scored 9.08 against 9.19 for CleverCSV 0.7.4 (simple score), and 8.44 against 9.45 when weighted by how common each fault is. Samples 20,480 rows by default |
+| **openpyxl** (as data reader) | MIT | **ADOPT** | Exposes the date system and merged ranges needed by GP-59. Last release 2024-06 |
+| **CSVW tools** | Mixed | AVOID as default | W3C repository archived. The Python `csvw` package (Apache-2.0) is still updated if a consumer needs the format |
+
+Sources checked 2026-12: [Table Schema](https://datapackage.org/standard/table-schema/),
+[CSVW model](https://www.w3.org/TR/tabular-data-model/),
+[CF Conventions 1.11](https://cfconventions.org/Data/cf-conventions/cf-conventions-1.11/cf-conventions.html)
+(1.13 is the latest release), and the gene-name studies of
+[2016](https://genomebiology.biomedcentral.com/articles/10.1186/s13059-016-1044-7) and
+[2021](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1008984).
 
 ## Lane 6 — Imagery & photo evidence (doc 11)
 
