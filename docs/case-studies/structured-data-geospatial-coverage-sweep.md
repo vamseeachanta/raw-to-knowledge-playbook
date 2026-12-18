@@ -49,7 +49,7 @@ sweep's job is to fill Tier A in one pass and route everything else honestly.
 ## The inventory-sweep method
 
 The corpus already had a **per-source inventory** built by the
-[`source-extraction-coverage`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/format-coverage-ledger/SKILL.md)
+[`source-extraction-coverage`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/source-extraction-coverage/SKILL.md)
 campaign (one row per file: corpus-relative path, extension, size, sha256).
 Rather than re-traverse slow, networked storage to find the easy wins, the
 sweep **greps that existing inventory** for Tier-A text extensions
@@ -106,7 +106,7 @@ rasterizer / Office / unzip tooling for Tiers B–D is where the answers are.
 ## Reproduce / method
 
 1. **Build (or reuse) a per-source inventory** via
-   [`source-extraction-coverage`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/format-coverage-ledger/SKILL.md):
+   [`source-extraction-coverage`](https://github.com/vamseeachanta/raw-to-knowledge-playbook/blob/main/skills/source-extraction-coverage/SKILL.md):
    one row per file — corpus-relative path, extension, size, sha256. Keep it on
    fast local disk.
 2. **Sweep for Tier-A candidates in one local pass** — grep the inventory for
