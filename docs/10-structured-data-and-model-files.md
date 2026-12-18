@@ -312,7 +312,8 @@ chosen for each project and written down before the run is read.
 | Explicit dynamics | Hourglass energy of each part against its peak internal energy | Under 10%, a rule of thumb | [Published](https://lsdyna.ansys.com/?p=3243) |
 | Modal | Number of near-zero modes equals the free rigid-body modes | Exact | Derived |
 | Wave diffraction | Added-mass and damping matrices are symmetric at zero speed | **set** | Derived |
-| Wave diffraction | Diagonal damping is not negative; damping goes to zero at very low and very high frequency | **set** | [Published](https://ansyshelp.ansys.com/public/Views/Secured/corp/v261/en/aqwa_thy/aqwathy_TDDS_radiation.html) for the two limits |
+| Wave diffraction | Diagonal damping is not negative | **set** | Derived |
+| Wave diffraction | Damping goes to zero at very high frequency, and in deep water also at very low frequency. **Exception:** for a surface body in finite depth, heave damping, and roll and pitch damping coupled to it, tend to a non-zero value at low frequency | **set** | Published: [Aqwa](https://ansyshelp.ansys.com/public/Views/Secured/corp/v261/en/aqwa_thy/aqwathy_TDDS_radiation.html), and [WAMIT section 3.9](https://wamit.com/manualv7.4/wamit_v74manualch3.html) for the exception |
 | Wave diffraction | Wave force from the Haskind relation agrees with direct pressure integration | **set** | [WAMIT offers both](https://wamit.com/manualv7.4/wamit_v74manualch3.html); no limit given |
 | Vessel motion | In very long waves a free-floating body follows the surface: heave amplitude divided by wave amplitude tends to 1 | **set** | Derived |
 
