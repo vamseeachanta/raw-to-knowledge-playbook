@@ -29,3 +29,5 @@ Public. Apply `.public-surface-safety.json` to examples, artifacts, documentatio
 and Pages. Use synthetic or cleared public sources. Never include private paths,
 client data, secrets, original licensed PDFs or whole sections of standards.
 Use only permissible short quotations with citations. Review generated output before release.
+
+Rules for every AI session: the 10 rules in fleet-ops `harness/AGENTS.md`.
