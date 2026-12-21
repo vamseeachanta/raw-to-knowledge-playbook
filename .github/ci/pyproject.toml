@@ -1,0 +1,5 @@
+[dependency-groups]
+dev = ["pyyaml>=6.0", "pdfplumber>=0.11", "pypdf>=4.0"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'"]
