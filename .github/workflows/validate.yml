@@ -5,18 +5,43 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '37 4 * * *'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: '3.12'
 
 jobs:
   skills-and-example:
     runs-on: ubuntu-latest
+    env:
+      # Use the same locked dependencies in each example's working directory.
+      UV_PROJECT: ${{ github.workspace }}/.github/ci
+      UV_LOCKED: 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: .github/ci/uv.lock
 
       - name: Validate SKILL.md files (warn-only on-ramp; DENY rules block)
-        run: uv run skills/validate_skill.py
+        run: uv run python skills/validate_skill.py
 
       - name: Secret, source-rights, provenance and traversal safety scan
         run: python scripts/security/public_surface_safety_scan.py --all-tracked-public-surfaces
@@ -370,8 +395,22 @@ jobs:
             --scan-public-path scripts/review/results/2026-07-03-implementation-53-docs-skills-r4.md \
             --scan-public-path .github/workflows/validate.yml
 
-      - name: Validator unit tests
+      - name: Smoke tests and changed validators
+        if: github.event_name == 'pull_request'
         run: |
+          git diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          uv run python scripts/pr_tests.py "$RUNNER_TEMP/changed"
+
+      - name: Full test suite
+        if: github.event_name == 'schedule'
+        run: uv run python -m unittest discover -s tests
+
+      # Main runs the same tests in named suites. Several validators check
+      # their own presence in this list. Nightly discovery also finds new files.
+      - name: Validator unit tests
+        if: github.event_name == 'push'
+        run: |
+          uv run python -m unittest tests.test_pr_tests
           uv run python -m unittest tests.test_public_surface_safety_scan tests.test_identifier_gate_retirement
           uv run python -m unittest tests.test_validate_ace_epic_wave_coordination
           uv run python -m unittest tests.test_validate_ace_wave0_schema_contract
@@ -390,20 +429,20 @@ jobs:
 
       - name: Runnable example — Office census finds what a text extract misses
         working-directory: examples/office-census
-        run: uv run office_census.py --check
+        run: uv run python office_census.py --check
 
       - name: Runnable example — verify the happy path promotes
         working-directory: examples/minimal-ingest
-        run: uv run ingest.py --check
+        run: uv run python ingest.py --check
 
       - name: Runnable example — verify the gate catches an injected defect
         working-directory: examples/minimal-ingest
-        run: uv run ingest.py --inject-defect --check
+        run: uv run python ingest.py --inject-defect --check
 
       - name: Runnable example — PDF preflight assesses the sample clean
         working-directory: examples/pdf-preflight
-        run: uv run preflight.py --check
+        run: uv run python preflight.py --check
 
       - name: Runnable example — storage merge results match doc 22
         working-directory: examples/storage-benchmark
-        run: uv run storage_benchmark.py --check
+        run: uv run python storage_benchmark.py --check
