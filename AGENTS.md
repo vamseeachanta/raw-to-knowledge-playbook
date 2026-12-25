@@ -1,5 +1,14 @@
 # raw-to-knowledge-playbook
 
+## Objective
+
+The public method for turning raw archives into knowledge; it shows how we work.
+
+- Serves: Reach
+- Measure: Archives turned into knowledge by the method.
+- Ecosystem objective: watch real-world work, help with the Deckhand MCP, reach people, do the work, offer paid support, and improve every cycle.
+- Seamless rule: each repository states what it hands to the next layer and one measure. Work that moves neither this repository's measure nor an ecosystem objective's measure waits.
+
 ## Purpose
 Teach a reproducible method for turning source archives into verified, citable, searchable knowledge.
 
