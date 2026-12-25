@@ -1,5 +1,14 @@
 # Raw-to-Knowledge Playbook
 
+## Objective
+
+The public method for turning raw archives into knowledge; it shows how we work.
+
+- Serves: Reach
+- Measure: Archives turned into knowledge by the method.
+- Ecosystem objective: watch real-world work, help with the Deckhand MCP, reach people, do the work, offer paid support, and improve every cycle.
+- Seamless rule: each repository states what it hands to the next layer and one measure. Work that moves neither this repository's measure nor an ecosystem objective's measure waits.
+
 A method for turning raw source archives (PDFs, scans, Office files, CSV, solver decks, images) into verified, citable, searchable knowledge. Extract with deterministic tools, verify with vision models, and treat every extraction as `provisional` until a check promotes it.
 
 Start with [`QUICKSTART.md`](QUICKSTART.md). It runs an extract, provisional, verify, promote loop on one table in about 15 minutes, using [`examples/minimal-ingest/`](examples/minimal-ingest/) (one permissive dependency, offline).
