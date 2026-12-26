@@ -31,7 +31,7 @@ OPC). Nothing here is inferred: every reported value is read from a part.
 - Style: the paragraph's ``w:pStyle`` id as written (``Heading1``), not
   resolved through the styles part.
 - Tables: each row's cells with the first grid column they occupy (numbered
-  from 1, ``w:gridSpan`` counted) and their text (cell paragraphs joined with a
+  from 1, ``w:gridBefore`` and ``w:gridSpan`` counted) and their text (cell paragraphs joined with a
   line feed). A cell that continues a vertical merge (``w:vMerge`` without
   ``restart``) holds no text of its own: its text is ``None`` (not
   established) and its merge state is ``continue``. Nested tables are counted
@@ -199,7 +199,8 @@ def _table(table: ElementTree.Element, index: int, counts: dict[str, int]) -> di
     nested = 0
     for row in table.iterfind(f"{W}tr"):
         cells: list[dict[str, Any]] = []
-        column = 1
+        before = row.find(f"{W}trPr/{W}gridBefore")
+        column = 1 + (int(before.get(f"{W}val") or 0) if before is not None else 0)
         for cell in _cells(row):
             properties = cell.find(f"{W}tcPr")
             span_element = properties.find(f"{W}gridSpan") if properties is not None else None

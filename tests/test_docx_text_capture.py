@@ -112,6 +112,15 @@ class TableTest(unittest.TestCase):
         ])
         self.assertEqual(result["paragraphs"], [])  # cell paragraphs are not body paragraphs
 
+    def test_grid_before_offsets_first_cell(self) -> None:
+        body = (
+            '<w:tbl><w:tr><w:trPr><w:gridBefore w:val="1"/></w:trPr>'
+            f"<w:tc><w:p>{run('b')}</w:p></w:tc><w:tc><w:p>{run('c')}</w:p></w:tc></w:tr></w:tbl>"
+        )
+        with TemporaryDirectory() as tmp:
+            result = capture_docx(write_docx(Path(tmp), body))
+        self.assertEqual([cell["grid_column"] for cell in result["tables"][0]["rows"][0]], [2, 3])
+
     def test_nested_table_counted_not_read(self) -> None:
         body = f"<w:tbl><w:tr><w:tc><w:tbl><w:tr><w:tc><w:p>{run('deep')}</w:p></w:tc></w:tr></w:tbl><w:p/></w:tc></w:tr></w:tbl>"
         with TemporaryDirectory() as tmp:
