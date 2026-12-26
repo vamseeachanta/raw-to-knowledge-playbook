@@ -18,18 +18,23 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = REPO_ROOT / "skills" / "format-coverage-ledger" / "resources"
 GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "xlsx-formula-synthetic-01"
 PPTX_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "pptx-diagram-synthetic-01"
+MSG_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "msg-attachment-synthetic-01"
 sys.path.insert(0, str(RESOURCES))
 sys.path.insert(0, str(GOLD_DIR))
 sys.path.insert(0, str(PPTX_GOLD_DIR))
+sys.path.insert(0, str(MSG_GOLD_DIR))
 
 from gold_set_score import (  # noqa: E402
+    msg_items,
     pptx_items,
     score_items,
+    score_msg_case,
     score_pptx_case,
     score_xlsx_formula_case,
 )
 from build_workbook import build_workbook  # noqa: E402
 from build_deck import build_deck  # noqa: E402
+from build_message import build_message  # noqa: E402
 
 
 def item(sheet: str, cell: str, value: str | None) -> dict:
@@ -193,6 +198,77 @@ class PptxGoldCaseTest(unittest.TestCase):
                 capture_output=True, text=True, check=True)
         result = json.loads(completed.stdout)
         self.assertEqual(result["matched"], 6)
+        self.assertNotIn(tmp, completed.stdout)
+
+
+class MsgGoldCaseTest(unittest.TestCase):
+    def test_synthetic_case_scores_extensionless_routing_loss(self) -> None:
+        gold = json.loads((MSG_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            message = build_message(Path(tmp) / "case.msg")
+            result = score_msg_case(gold, message)
+        # Twenty-six items are expected over six attachments, one of them inside
+        # the embedded message. The attachment named "scan" has no extension; a
+        # reader routes it to the pdf lane by its MIME type, the lane routes by
+        # extension only and reports not established, so recall is 25/26 and
+        # every value the lane does state is correct. The by-reference
+        # attachment's size and digest are not in the message; the lane abstains
+        # on them and the gold case holds no value for them.
+        self.assertEqual(result["expected_count"], 26)
+        self.assertEqual(result["matched"], 25)
+        self.assertEqual(result["precision"], 1.0)
+        self.assertAlmostEqual(result["recall"], 25 / 26)
+        self.assertEqual(result["abstained"], [["4", "size"], ["4", "sha256"], ["5", "next_lane"]])
+        self.assertEqual(result["wrong_value"], [])
+        self.assertEqual(result["extra"], [])
+        self.assertEqual(result["missing"], [])
+        self.assertEqual(result["case_id"], "msg-attachment-synthetic-01")
+        self.assertEqual(len(result["message_sha256"]), 64)
+
+    def test_lane_mismatch_is_refused(self) -> None:
+        gold = json.loads((PPTX_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            message = build_message(Path(tmp) / "case.msg")
+            with self.assertRaises(ValueError):
+                score_msg_case(gold, message)
+
+    def test_items_key_nested_attachments_by_position_path(self) -> None:
+        capture = {"attachments": [
+            {"name": "Fwd", "method": "embedded-message", "next_lane": "msg", "size": None, "sha256": None,
+             "attachments": [{"name": "a.pdf", "method": "by-value", "next_lane": "pdf", "size": 3,
+                              "sha256": "ab"}]}]}
+        self.assertEqual(msg_items(capture), [
+            {"attachment": "1", "field": "name", "value": "Fwd"},
+            {"attachment": "1", "field": "method", "value": "embedded-message"},
+            {"attachment": "1", "field": "next_lane", "value": "msg"},
+            {"attachment": "1.1", "field": "name", "value": "a.pdf"},
+            {"attachment": "1.1", "field": "method", "value": "by-value"},
+            {"attachment": "1.1", "field": "next_lane", "value": "pdf"},
+            {"attachment": "1.1", "field": "size", "value": "3"},
+            {"attachment": "1.1", "field": "sha256", "value": "ab"},
+        ])
+
+    def test_not_established_text_is_an_abstention(self) -> None:
+        capture = {"attachments": [{"name": None, "method": "not established", "next_lane": "not established",
+                                    "size": None, "sha256": None}]}
+        values = {entry["field"]: entry["value"] for entry in msg_items(capture)}
+        self.assertEqual(values, {"name": None, "method": None, "next_lane": None, "size": None, "sha256": None})
+
+    def test_message_build_is_byte_reproducible(self) -> None:
+        with TemporaryDirectory() as tmp:
+            first = build_message(Path(tmp) / "a.msg").read_bytes()
+            second = build_message(Path(tmp) / "b.msg").read_bytes()
+        self.assertEqual(first, second)
+
+    def test_cli_scores_a_message(self) -> None:
+        with TemporaryDirectory() as tmp:
+            message = build_message(Path(tmp) / "case.msg")
+            completed = subprocess.run(
+                [sys.executable, str(RESOURCES / "gold_set_score.py"),
+                 "--gold", str(MSG_GOLD_DIR / "expected.json"), "--msg", str(message)],
+                capture_output=True, text=True, check=True)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["matched"], 25)
         self.assertNotIn(tmp, completed.stdout)
 
 

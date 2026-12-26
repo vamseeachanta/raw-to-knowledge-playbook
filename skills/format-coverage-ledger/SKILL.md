@@ -166,8 +166,16 @@ metadata:
   three chart points and two notes paragraphs, written by hand in
   `expected.json`. The pptx diagram, chart and notes lane scores precision
   1.000 and recall 0.857 (6 of 7) on it: the connector drawn up to a box but not
-  glued to it is the measured loss. Gold cases for the docx, pdf and msg lanes,
-  and cases drawn from cleared real documents, are not yet built.
+  glued to it is the measured loss. The third gold case,
+  `gold/msg-attachment-synthetic-01/`, is a synthetic message built
+  byte-for-byte by `build_message.py`, scored with `--msg <message>`: name,
+  method, routing, size and sha256 of six attachments (one inside an embedded
+  message), 26 values written by hand in `expected.json` with digests from
+  `sha256sum`. The msg attachment-harvest lane scores precision 1.000 and recall
+  0.962 (25 of 26) on it: an attachment with no file extension and MIME type
+  `application/pdf` is routed `not established`, because the lane routes by
+  extension only; that is the measured loss. Gold cases for the docx and pdf
+  lanes, and cases drawn from cleared real documents, are not yet built.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a
   convention sidecar before numeric engineering data is considered usable.

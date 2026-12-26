@@ -31,11 +31,19 @@ names of the shapes its ends are glued to, or ``None`` when either end is not
 glued; a chart point (key: ``chart/series/category``) is the cached value as
 published; a notes paragraph (key: its number from 1) is its text, runs joined.
 
+The msg attachment-harvest lane keys an item by attachment and field. The
+attachment key is its position path in storage order (``3.1`` is the first
+attachment of the embedded message at position 3); the fields are ``name``,
+``method``, ``next_lane``, and for an attachment that is not an embedded
+message ``size`` (decimal text) and ``sha256``. The lane's own
+``not established`` text is an abstention, the same as ``None``.
+
 Usage
 -----
 ``python3 gold_set_score.py --gold expected.json --xlsx workbook.xlsx`` runs the
-xlsx formula lane on the workbook, and ``--pptx deck.pptx`` runs the pptx lane
-on a deck; either prints the score as JSON. Standard library only. The output
+xlsx formula lane on the workbook, ``--pptx deck.pptx`` runs the pptx lane on a
+deck and ``--msg message.msg`` runs the msg lane on a message; each prints the
+score as JSON. Standard library only. The output
 names the source file by sha256, never by host path.
 """
 from __future__ import annotations
@@ -46,11 +54,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__all__ = ["pptx_items", "score_items", "score_pptx_case", "score_xlsx_formula_case",
-           "xlsx_formula_items"]
+__all__ = ["msg_items", "pptx_items", "score_items", "score_msg_case", "score_pptx_case",
+           "score_xlsx_formula_case", "xlsx_formula_items"]
 
 KEY_FIELDS = ("sheet", "cell")
 PPTX_KEY_FIELDS = ("slide", "kind", "key")
+MSG_KEY_FIELDS = ("attachment", "field")
+NOT_ESTABLISHED = "not established"
 
 
 def score_items(
@@ -165,6 +175,46 @@ def score_pptx_case(gold: dict[str, Any], deck: str | Path) -> dict[str, Any]:
     }
 
 
+def msg_items(capture: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flatten a ``msg_attachment_harvest`` result into scorer items."""
+    items: list[dict[str, Any]] = []
+
+    def walk(attachments: list[dict[str, Any]], prefix: str) -> None:
+        for position, record in enumerate(attachments, start=1):
+            path = f"{prefix}{position}"
+            fields = ["name", "method", "next_lane"]
+            if record.get("method") != "embedded-message":
+                fields += ["size", "sha256"]
+            for field in fields:
+                value = record.get(field)
+                if value == NOT_ESTABLISHED:
+                    value = None
+                elif value is not None:
+                    value = str(value)
+                items.append({"attachment": path, "field": field, "value": value})
+            walk(record.get("attachments", []), f"{path}.")
+
+    walk(capture["attachments"], "")
+    return items
+
+
+def score_msg_case(gold: dict[str, Any], message: str | Path) -> dict[str, Any]:
+    """Run the msg attachment-harvest lane on ``message`` and score it against ``gold``."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from msg_attachment_harvest import LANE, harvest_msg
+
+    if gold.get("lane") != LANE:
+        raise ValueError(f"gold case lane {gold.get('lane')!r} is not {LANE!r}")
+    capture = harvest_msg(message)
+    result = score_items(gold["items"], msg_items(capture), MSG_KEY_FIELDS)
+    return {
+        "case_id": gold.get("case_id"),
+        "lane": LANE,
+        "message_sha256": capture["source"]["sha256"],
+        **result,
+    }
+
+
 def _index(
     items: list[dict[str, Any]], key_fields: tuple[str, ...], side: str
 ) -> dict[tuple[str, ...], str | None]:
@@ -193,12 +243,15 @@ def main(argv: list[str] | None = None) -> int:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--xlsx", help="workbook to run the xlsx formula lane on")
     source.add_argument("--pptx", help="deck to run the pptx diagram, chart and notes lane on")
+    source.add_argument("--msg", help="message to run the msg attachment-harvest lane on")
     args = parser.parse_args(argv)
     gold = json.loads(Path(args.gold).read_text(encoding="utf-8"))
     if args.xlsx:
         result = score_xlsx_formula_case(gold, args.xlsx)
-    else:
+    elif args.pptx:
         result = score_pptx_case(gold, args.pptx)
+    else:
+        result = score_msg_case(gold, args.msg)
     json.dump(result, sys.stdout, indent=2)
     sys.stdout.write("\n")
     return 0
