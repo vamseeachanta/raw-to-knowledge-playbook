@@ -38,11 +38,18 @@ attachment of the embedded message at position 3); the fields are ``name``,
 message ``size`` (decimal text) and ``sha256``. The lane's own
 ``not established`` text is an abstention, the same as ``None``.
 
+The docx text and table lane keys an item by kind and key: a body paragraph
+(kind ``paragraph``, key its number from 1) is its text; a table cell (kind
+``cell``, key ``t<table>/r<row>/c<grid column>``, numbered from 1, a spanning
+cell keyed by its first grid column) is its text. A cell continuing a vertical
+merge has no text of its own and is an abstention.
+
 Usage
 -----
 ``python3 gold_set_score.py --gold expected.json --xlsx workbook.xlsx`` runs the
 xlsx formula lane on the workbook, ``--pptx deck.pptx`` runs the pptx lane on a
-deck and ``--msg message.msg`` runs the msg lane on a message; each prints the
+deck, ``--msg message.msg`` runs the msg lane on a message and
+``--docx document.docx`` runs the docx lane on a document; each prints the
 score as JSON. Standard library only. The output
 names the source file by sha256, never by host path.
 """
@@ -54,12 +61,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__all__ = ["msg_items", "pptx_items", "score_items", "score_msg_case", "score_pptx_case",
+__all__ = ["docx_items", "msg_items", "pptx_items", "score_docx_case", "score_items", "score_msg_case", "score_pptx_case",
            "score_xlsx_formula_case", "xlsx_formula_items"]
 
 KEY_FIELDS = ("sheet", "cell")
 PPTX_KEY_FIELDS = ("slide", "kind", "key")
 MSG_KEY_FIELDS = ("attachment", "field")
+DOCX_KEY_FIELDS = ("kind", "key")
 NOT_ESTABLISHED = "not established"
 
 
@@ -215,6 +223,36 @@ def score_msg_case(gold: dict[str, Any], message: str | Path) -> dict[str, Any]:
     }
 
 
+def docx_items(capture: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flatten a ``docx_text_capture`` result into scorer items."""
+    items: list[dict[str, Any]] = [
+        {"kind": "paragraph", "key": str(paragraph["index"]), "value": paragraph["text"]}
+        for paragraph in capture["paragraphs"]
+    ]
+    for table in capture["tables"]:
+        for row_number, row in enumerate(table["rows"], start=1):
+            for cell in row:
+                key = f"t{table['index']}/r{row_number}/c{cell['grid_column']}"
+                items.append({"kind": "cell", "key": key, "value": cell["text"]})
+    return items
+
+
+def score_docx_case(gold: dict[str, Any], document: str | Path) -> dict[str, Any]:
+    """Run the docx text and table lane on ``document`` and score it against ``gold``."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from docx_text_capture import LANE, capture_docx
+
+    if gold.get("lane") != LANE:
+        raise ValueError(f"gold case lane {gold.get('lane')!r} is not {LANE!r}")
+    capture = capture_docx(document)
+    result = score_items(gold["items"], docx_items(capture), DOCX_KEY_FIELDS)
+    return {
+        "case_id": gold.get("case_id"),
+        "lane": LANE,
+        "document_sha256": capture["source"]["sha256"],
+        **result,
+    }
+
 def _index(
     items: list[dict[str, Any]], key_fields: tuple[str, ...], side: str
 ) -> dict[tuple[str, ...], str | None]:
@@ -244,14 +282,17 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--xlsx", help="workbook to run the xlsx formula lane on")
     source.add_argument("--pptx", help="deck to run the pptx diagram, chart and notes lane on")
     source.add_argument("--msg", help="message to run the msg attachment-harvest lane on")
+    source.add_argument("--docx", help="document to run the docx text and table lane on")
     args = parser.parse_args(argv)
     gold = json.loads(Path(args.gold).read_text(encoding="utf-8"))
     if args.xlsx:
         result = score_xlsx_formula_case(gold, args.xlsx)
     elif args.pptx:
         result = score_pptx_case(gold, args.pptx)
-    else:
+    elif args.msg:
         result = score_msg_case(gold, args.msg)
+    else:
+        result = score_docx_case(gold, args.docx)
     json.dump(result, sys.stdout, indent=2)
     sys.stdout.write("\n")
     return 0
