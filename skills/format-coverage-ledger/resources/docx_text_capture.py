@@ -33,9 +33,15 @@ OPC). Nothing here is inferred: every reported value is read from a part.
 - Tables: each row's cells with the first grid column they occupy (numbered
   from 1, ``w:gridBefore`` and ``w:gridSpan`` counted) and their text (cell paragraphs joined with a
   line feed). A cell that continues a vertical merge (``w:vMerge`` without
-  ``restart``) holds no text of its own: its text is ``None`` (not
-  established) and its merge state is ``continue``. Nested tables are counted
-  per table and not read.
+  ``restart``) is part of the merged cell started by a ``restart`` cell above
+  it (ECMA-376 Part 1, element ``vMerge``, "Vertically Merged Cell"). Its text
+  is the restart cell's text, and ``merge_origin_row`` names that row
+  (numbered from 1). The origin is the cell of the row above that starts in the
+  same grid column with the same span, followed upwards through further
+  continuation cells to a ``restart`` cell. When no such restart cell exists,
+  or the span differs, the text is ``None`` (not established) and
+  ``merge_origin_row`` is ``None``. Text in the continuation cell's own
+  paragraphs is not read. Nested tables are counted per table and not read.
 
 Provenance: the result carries the file sha256 and, when a corpus root is
 given, the corpus-relative path. No absolute host path is ever emitted.
@@ -71,12 +77,13 @@ CAPTURED = (
     "tracked changes read as accepted, with insertion and deletion counts",
     "displayed field results",
     "table cell text with grid column, column span and vertical merge state",
+    "vertical-merge continuation cells read as the restart cell's text, with its row",
 )
 
 KNOWN_LOSS = (
     "embedded images and figures (counted as drawings, not read)",
     "text boxes and shape text",
-    "text of a cell continuing a vertical merge (not established)",
+    "text of a vertical-merge continuation cell with no restart cell of the same span above (not established)",
     "nested tables (counted, not read)",
     "headers, footers, footnotes, endnotes and comments",
     "list numbering labels",
@@ -211,13 +218,35 @@ def _table(table: ElementTree.Element, index: int, counts: dict[str, int]) -> di
                 merge = "restart" if merge_element.get(f"{W}val") == "restart" else "continue"
             nested += sum(1 for _ in cell.iter(f"{W}tbl"))
             if merge == "continue":
-                text = None
+                origin = _merge_origin(rows, column, span)
+                cells.append({"grid_column": column, "grid_span": span,
+                              "text": origin[1] if origin else None, "merge": merge,
+                              "merge_origin_row": origin[0] if origin else None})
             else:
                 text = "\n".join(_paragraph_text(p, counts) for p in _blocks(cell) if p.tag == f"{W}p")
-            cells.append({"grid_column": column, "grid_span": span, "text": text, "merge": merge})
+                cells.append({"grid_column": column, "grid_span": span, "text": text, "merge": merge})
             column += max(span, 1)
         rows.append(cells)
     return {"index": index, "rows": rows, "nested_tables": nested}
+
+
+def _merge_origin(rows: list[list[dict[str, Any]]], column: int, span: int) -> tuple[int, str | None] | None:
+    """Row number (from 1) and text of the restart cell a continuation cell joins.
+
+    The cell above must start in the same grid column with the same span. A
+    continuation cell above already carries its own origin; a restart cell is
+    the origin. Anything else starts no merge group: ``None``.
+    """
+    if not rows:
+        return None
+    above = next((cell for cell in rows[-1] if cell["grid_column"] == column), None)
+    if above is None or above["grid_span"] != span:
+        return None
+    if above["merge"] == "restart":
+        return len(rows), above["text"]
+    if above["merge"] == "continue" and above.get("merge_origin_row") is not None:
+        return above["merge_origin_row"], above["text"]
+    return None
 
 
 def _cells(row: ElementTree.Element):

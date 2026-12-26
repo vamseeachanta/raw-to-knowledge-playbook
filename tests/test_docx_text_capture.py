@@ -108,9 +108,55 @@ class TableTest(unittest.TestCase):
         self.assertEqual(rows[1], [
             {"grid_column": 1, "grid_span": 1, "text": "a\nb", "merge": None},
             {"grid_column": 2, "grid_span": 1, "text": "", "merge": None},
-            {"grid_column": 3, "grid_span": 1, "text": None, "merge": "continue"},
+            {"grid_column": 3, "grid_span": 1, "text": "top", "merge": "continue", "merge_origin_row": 1},
         ])
         self.assertEqual(result["paragraphs"], [])  # cell paragraphs are not body paragraphs
+
+    def test_merge_chain_reads_the_restart_cell_text(self) -> None:
+        # Rows 2 and 3 both continue the merge restarted in row 1; the text in
+        # a continuation cell's own paragraph is not the merged cell's text.
+        body = (
+            "<w:tbl>"
+            f'<w:tr><w:tc><w:p>{run("a")}</w:p></w:tc><w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p>{run("top")}</w:p></w:tc></w:tr>'
+            f'<w:tr><w:tc><w:p>{run("b")}</w:p></w:tc><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p>{run("stray")}</w:p></w:tc></w:tr>'
+            f'<w:tr><w:tc><w:p>{run("c")}</w:p></w:tc><w:tc><w:tcPr><w:vMerge w:val="continue"/></w:tcPr><w:p/></w:tc></w:tr>'
+            "</w:tbl>"
+        )
+        with TemporaryDirectory() as tmp:
+            result = capture_docx(write_docx(Path(tmp), body))
+        rows = result["tables"][0]["rows"]
+        self.assertEqual([row[1]["text"] for row in rows], ["top", "top", "top"])
+        self.assertEqual([row[1].get("merge_origin_row") for row in rows], [None, 1, 1])
+
+    def test_continuation_without_restart_above_is_not_established(self) -> None:
+        # The cell above has no vMerge, and a first-row continuation has no
+        # cell above at all: no merge group is started, so no text is stated.
+        body = (
+            "<w:tbl>"
+            f'<w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p>{run("x")}</w:p></w:tc><w:tc><w:p>{run("plain")}</w:p></w:tc></w:tr>'
+            f'<w:tr><w:tc><w:p>{run("y")}</w:p></w:tc><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc></w:tr>'
+            "</w:tbl>"
+        )
+        with TemporaryDirectory() as tmp:
+            result = capture_docx(write_docx(Path(tmp), body))
+        rows = result["tables"][0]["rows"]
+        self.assertIsNone(rows[0][0]["text"])
+        self.assertIsNone(rows[0][0]["merge_origin_row"])
+        self.assertIsNone(rows[1][1]["text"])
+        self.assertIsNone(rows[1][1]["merge_origin_row"])
+
+    def test_continuation_with_a_different_span_is_not_established(self) -> None:
+        body = (
+            "<w:tbl>"
+            f'<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:vMerge w:val="restart"/></w:tcPr><w:p>{run("wide")}</w:p></w:tc></w:tr>'
+            f'<w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc><w:tc><w:p>{run("z")}</w:p></w:tc></w:tr>'
+            "</w:tbl>"
+        )
+        with TemporaryDirectory() as tmp:
+            result = capture_docx(write_docx(Path(tmp), body))
+        cell = result["tables"][0]["rows"][1][0]
+        self.assertIsNone(cell["text"])
+        self.assertIsNone(cell["merge_origin_row"])
 
     def test_grid_before_offsets_first_cell(self) -> None:
         body = (

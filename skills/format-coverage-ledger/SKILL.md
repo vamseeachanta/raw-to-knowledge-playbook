@@ -48,8 +48,10 @@ metadata:
      (reads the WordprocessingML parts): body paragraphs in order with their
      style id, tabs and breaks, tracked changes read as accepted, and table
      cells keyed by grid column with their span and vertical-merge state. A
-     cell continuing a vertical merge reports `not established`; text boxes,
-     images and nested tables are counted, not read.
+     cell continuing a vertical merge reads the text of the restart cell above
+     it, with `merge_origin_row`; with no restart cell of the same span above
+     it reports `not established`. Text boxes, images and nested tables are
+     counted, not read.
    - **xlsx → csv per sheet** (openpyxl), `data_only=True` so cells hold the
      **computed values** — note this means **formulas are not captured**; add the
      formula and chart layer with
@@ -99,7 +101,7 @@ metadata:
    | csv/delimited | parsed rows, delimiter, field counts, content digest | **units, sign conventions, coordinate frames, producer quirks unless sidecar is present** |
    | pptx | slide-shape text + tables; shapes, connector glue, groups, SmartArt nodes and links, chart references and cached values, picture inventory and speaker notes under `resources/pptx_diagram_capture.py` | **picture contents (no vision pass), freeform path coordinates, SmartArt layout, embedded OLE objects and chart workbooks, equations, ink, media, animation**; an unglued connector end (`not established`) |
    | msg | message thread text; attachment inventory and payloads under `resources/msg_attachment_harvest.py` | **attachment contents until each is recursed through its lane**; message body formatting (RTF/HTML), recipients and headers, by-reference attachment data, OLE storage attachments, S/MIME part contents |
-   | docx | text + tables; under `resources/docx_text_capture.py` paragraph style ids, tracked changes read as accepted, cell grid column, span and merge state | **embedded images/figures, text boxes, headers, footers, footnotes, comments, list numbering labels, equations, nested tables**; a cell continuing a vertical merge (`not established`) |
+   | docx | text + tables; under `resources/docx_text_capture.py` paragraph style ids, tracked changes read as accepted, cell grid column, span and merge state | **embedded images/figures, text boxes, headers, footers, footnotes, comments, list numbering labels, equations, nested tables**; a vertical-merge continuation cell with no restart cell of the same span above (`not established`) |
    | pdf | text layer; under `resources/pdf_text_capture.py` lines per page in content order, ToUnicode and WinAnsi decoding, FlateDecode streams | **images/figures/scanned regions, reading order on the page, form XObject, annotation and form-field text, Differences encodings, compressed object streams (refused)**; a line in a font without ToUnicode other than a WinAnsi or unspecified simple font (`not established`) |
    | solver **output listing** (ASCII) | result tables in the text block | nothing if it *is* a listing — but **a same-extension file may be a run-script** (report-definition that generates results elsewhere); classify by first lines, not suffix |
    | solver export (`.dat`/`.txt`) | parsed values **if** plain ASCII | **UTF-16 / binary exports** read as binary (NUL bytes) — needs an encoding probe + transcode before any text lane touches it |
@@ -194,8 +196,9 @@ metadata:
   body paragraphs (one split over runs, one with a tab, one with a tracked
   change) and eleven cells of a table with a column span and a vertical merge,
   16 values written by hand in `expected.json`. The docx text and table lane
-  scores precision 1.000 and recall 0.9375 (15 of 16) on it: the cell that
-  continues the vertical merge is the measured loss. python-docx 1.2.0 read the
+  scores precision 1.000 and recall 1.000 (16 of 16) on it. The cell that
+  continues the vertical merge reads the restart cell's text; before that the
+  lane abstained there and scored 15 of 16. python-docx 1.2.0 read the
   same document as "Status: " for the tracked-change paragraph (the inserted
   run dropped) and repeated the merged and spanned cells; it is not scored here.
   The fifth gold case, `gold/pdf-text-synthetic-01/`, is a synthetic two-page

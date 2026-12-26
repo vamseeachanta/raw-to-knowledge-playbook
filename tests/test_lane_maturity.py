@@ -26,7 +26,7 @@ PINNED = {
     "xlsx-formula-chart": (5, 7),
     "pptx-diagram-chart-notes": (6, 7),
     "msg-attachment-harvest": (26, 26),
-    "docx-text-tables": (15, 16),
+    "docx-text-tables": (16, 16),
     "pdf-text-layer": (6, 7),
 }
 

@@ -283,21 +283,21 @@ class MsgGoldCaseTest(unittest.TestCase):
 
 
 class DocxGoldCaseTest(unittest.TestCase):
-    def test_synthetic_case_scores_vertical_merge_loss(self) -> None:
+    def test_synthetic_case_scores_vertical_merge_read(self) -> None:
         gold = json.loads((DOCX_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
         with TemporaryDirectory() as tmp:
             document = build_document(Path(tmp) / "case.docx")
             result = score_docx_case(gold, document)
         # Sixteen items: five body paragraphs and eleven table cells. The lane
-        # joins runs, keeps the tab and reads the tracked change as accepted, so
-        # every value it states is correct. The Note cell of row 3 continues the
-        # vertical merge started in row 2; it holds no text of its own, so the
-        # lane abstains where a reader reads "Within limit": recall 15/16.
+        # joins runs, keeps the tab and reads the tracked change as accepted.
+        # The Note cell of row 3 continues the vertical merge restarted in row
+        # 2; the lane reads the merged cell's text from the restart cell, so it
+        # states "Within limit" there as a reader does: recall 16/16.
         self.assertEqual(result["expected_count"], 16)
-        self.assertEqual(result["matched"], 15)
+        self.assertEqual(result["matched"], 16)
         self.assertEqual(result["precision"], 1.0)
-        self.assertEqual(result["recall"], 15 / 16)
-        self.assertEqual(result["abstained"], [["cell", "t1/r3/c3"]])
+        self.assertEqual(result["recall"], 1.0)
+        self.assertEqual(result["abstained"], [])
         self.assertEqual(result["wrong_value"], [])
         self.assertEqual(result["extra"], [])
         self.assertEqual(result["missing"], [])
@@ -340,7 +340,7 @@ class DocxGoldCaseTest(unittest.TestCase):
                 check=True, capture_output=True, text=True,
             )
         result = json.loads(completed.stdout)
-        self.assertEqual(result["matched"], 15)
+        self.assertEqual(result["matched"], 16)
         self.assertNotIn(str(document.parent), completed.stdout)
 
 
