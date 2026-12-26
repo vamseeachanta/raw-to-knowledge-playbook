@@ -37,7 +37,11 @@ WORKBOOK = (
     '<sheet name="Rates" sheetId="1" r:id="rId1"/>'
     '<sheet name="Summary" sheetId="2" r:id="rId2"/>'
     "</sheets>"
-    '<definedNames><definedName name="design_margin">Rates!$B$2</definedName></definedNames>'
+    "<definedNames>"
+    '<definedName name="design_margin">Rates!$B$2</definedName>'
+    '<definedName name="rate" localSheetId="0">Rates!$B$1</definedName>'
+    '<definedName name="rate" localSheetId="1">Summary!$A$1</definedName>'
+    "</definedNames>"
     "</workbook>"
 )
 
@@ -69,6 +73,22 @@ SHEET2 = (
     "</sheetData></worksheet>"
 )
 
+CHART2_SCATTER_BUBBLE = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+    "<c:chart><c:plotArea>"
+    "<c:scatterChart><c:ser><c:idx val=\"0\"/>"
+    "<c:xVal><c:numRef><c:f>Rates!$A$1:$A$4</c:f></c:numRef></c:xVal>"
+    "<c:yVal><c:numRef><c:f>Rates!$B$1:$B$4</c:f></c:numRef></c:yVal>"
+    "</c:ser></c:scatterChart>"
+    "<c:bubbleChart><c:ser><c:idx val=\"1\"/>"
+    "<c:xVal><c:numRef><c:f>Summary!$A$1</c:f></c:numRef></c:xVal>"
+    "<c:yVal><c:numRef><c:f>Summary!$B$1</c:f></c:numRef></c:yVal>"
+    "<c:bubbleSize><c:numRef><c:f>Summary!$C$1</c:f></c:numRef></c:bubbleSize>"
+    "</c:ser></c:bubbleChart>"
+    "</c:plotArea></c:chart></c:chartSpace>"
+)
+
 CHART1 = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">'
@@ -91,6 +111,7 @@ def _write_workbook(path: Path, *, with_chart: bool = True) -> None:
         archive.writestr("xl/worksheets/sheet2.xml", SHEET2)
         if with_chart:
             archive.writestr("xl/charts/chart1.xml", CHART1)
+            archive.writestr("xl/charts/chart2.xml", CHART2_SCATTER_BUBBLE)
 
 
 class XlsxFormulaCaptureTest(unittest.TestCase):
@@ -136,11 +157,23 @@ class XlsxFormulaCaptureTest(unittest.TestCase):
         self.assertEqual([3, 1], [sheet["formula_count"] for sheet in self.result["sheets"]])
         self.assertEqual(4, self.result["formula_count"])
 
-    def test_defined_names_are_captured(self):
-        self.assertEqual({"design_margin": "Rates!$B$2"}, self.result["defined_names"])
+    def test_defined_names_are_captured_with_their_scope(self):
+        self.assertIn(
+            {"name": "design_margin", "reference": "Rates!$B$2", "scope": "workbook",
+             "local_sheet_id": None, "sheet": None},
+            self.result["defined_names"],
+        )
+
+    def test_sheet_local_names_of_the_same_spelling_both_survive(self):
+        local = [entry for entry in self.result["defined_names"] if entry["name"] == "rate"]
+        self.assertEqual(
+            [("Rates", "Rates!$B$1", 0), ("Summary", "Summary!$A$1", 1)],
+            [(entry["sheet"], entry["reference"], entry["local_sheet_id"]) for entry in local],
+        )
+        self.assertEqual({"sheet"}, {entry["scope"] for entry in local})
 
     def test_chart_series_references_are_captured(self):
-        self.assertEqual(1, len(self.result["charts"]))
+        self.assertEqual(2, len(self.result["charts"]))
         chart = self.result["charts"][0]
         self.assertEqual("xl/charts/chart1.xml", chart["part"])
         self.assertEqual(
@@ -150,10 +183,44 @@ class XlsxFormulaCaptureTest(unittest.TestCase):
                     "name_ref": "Rates!$A$2",
                     "categories_ref": "Rates!$A$1:$A$4",
                     "values_ref": "Rates!$B$1:$B$4",
+                    "x_ref": None,
+                    "y_ref": None,
+                    "bubble_size_ref": None,
+                    "plotted_refs": ["Rates!$A$1:$A$4", "Rates!$B$1:$B$4"],
                 }
             ],
             chart["series"],
         )
+
+    def test_scatter_series_coordinate_references_are_captured(self):
+        scatter = self.result["charts"][1]["series"][0]
+        self.assertEqual("Rates!$A$1:$A$4", scatter["x_ref"])
+        self.assertEqual("Rates!$B$1:$B$4", scatter["y_ref"])
+        self.assertIsNone(scatter["categories_ref"])
+        self.assertIsNone(scatter["values_ref"])
+        self.assertEqual(["Rates!$A$1:$A$4", "Rates!$B$1:$B$4"], scatter["plotted_refs"])
+
+    def test_bubble_series_keeps_its_size_reference(self):
+        bubble = self.result["charts"][1]["series"][1]
+        self.assertEqual("Summary!$C$1", bubble["bubble_size_ref"])
+        self.assertEqual(
+            ["Summary!$A$1", "Summary!$B$1", "Summary!$C$1"], bubble["plotted_refs"]
+        )
+
+    def test_a_series_with_no_reference_reports_no_plotted_range(self):
+        bare = self.root / "bare-series.xlsx"
+        _write_workbook(bare, with_chart=False)
+        with zipfile.ZipFile(bare, "a") as archive:
+            archive.writestr(
+                "xl/charts/chart1.xml",
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+                "<c:chart><c:plotArea><c:lineChart><c:ser><c:idx val=\"0\"/></c:ser>"
+                "</c:lineChart></c:plotArea></c:chart></c:chartSpace>",
+            )
+        series = capture_xlsx(bare)["charts"][0]["series"][0]
+        self.assertEqual([], series["plotted_refs"])
+        self.assertIsNone(series["values_ref"])
 
     def test_source_pointer_carries_the_file_digest(self):
         expected = hashlib.sha256(self.workbook.read_bytes()).hexdigest()

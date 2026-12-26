@@ -48,9 +48,11 @@ metadata:
      formula and chart layer with
      `resources/xlsx_formula_capture.py <workbook> [--corpus-root $CORPUS_ROOT]`
      (standard library only, reads the OOXML parts): per-cell formulas with
-     shared-formula masters distinguished from followers, defined names, and the
-     name/category/value cell references behind every chart series. Follower
-     cells report `not established` rather than a translated formula.
+     shared-formula masters distinguished from followers, defined names with
+     their scope (a sheet-local name keeps its sheet), and the cell references
+     behind every chart series: name/category/value, and the `xVal`/`yVal`/
+     `bubbleSize` coordinates of scatter and bubble series. Follower cells report
+     `not established` rather than a translated formula.
    - **csv/delimited → probed table** with
      `resources/csv_dialect_probe.py`: delimiter, row widths, ragged rows,
      numeric-column hints, content digest, and convention-sidecar validation.

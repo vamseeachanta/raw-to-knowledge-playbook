@@ -20,10 +20,16 @@ inferred: every reported value is read from a part.
   cells hold ``si`` only. Followers are reported with ``formula: None``,
   ``note: "not established"`` and the master cell, because the per-cell text of
   a follower is a translation of the master that this lane does not perform.
-- Defined names: ``xl/workbook.xml`` ``<definedName>``.
+- Defined names: ``xl/workbook.xml`` ``<definedName>``, each with its scope.
+  ``localSheetId`` is an index into the sheet order, so a sheet-local name is
+  reported with that sheet's name; two names of the same spelling in different
+  scopes are both kept.
 - Chart series: every ``xl/charts/chart*.xml`` part, each ``<c:ser>`` with its
   name, category and value references (``<c:f>`` under ``c:tx``, ``c:cat``,
-  ``c:val``).
+  ``c:val``) and, for scatter and bubble series, the coordinate references under
+  ``c:xVal``, ``c:yVal`` and ``c:bubbleSize``. ``plotted_refs`` lists whichever
+  of those a series actually carries, so a scatter chart does not read as a
+  series with no plotted range.
 
 Provenance: the result carries the file sha256 and, when a corpus root is given,
 the corpus-relative path. No absolute host path is ever emitted, so the output
@@ -58,8 +64,9 @@ LANE = "xlsx-formula-chart"
 CAPTURED = (
     "formulas",
     "shared-formula masters",
-    "defined names",
+    "defined names with their scope",
     "chart series references",
+    "scatter and bubble coordinate references",
     "sheet names and order",
 )
 
@@ -78,6 +85,10 @@ KNOWN_LOSS = (
 WORKBOOK_PART = "xl/workbook.xml"
 WORKBOOK_RELS_PART = "xl/_rels/workbook.xml.rels"
 CHART_PART = re.compile(r"^xl/charts/chart\d+\.xml$")
+
+# Order of the plotted references a series may carry: category/value series first
+# (bar, line, pie, area, radar), then the scatter and bubble coordinate series.
+PLOTTED_KEYS = ("categories_ref", "values_ref", "x_ref", "y_ref", "bubble_size_ref")
 
 MAIN_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 DOC_RELS_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -109,11 +120,7 @@ def capture_xlsx(path: str | Path, corpus_root: str | Path | None = None) -> dic
             _capture_sheet(archive, names, element, targets)
             for element in workbook.iterfind(f"{MAIN_NS}sheets/{MAIN_NS}sheet")
         ]
-        defined_names = {
-            element.get("name"): (element.text or "").strip()
-            for element in workbook.iterfind(f"{MAIN_NS}definedNames/{MAIN_NS}definedName")
-            if element.get("name")
-        }
+        defined_names = _capture_defined_names(workbook, [sheet["name"] for sheet in sheets])
         charts = [
             _capture_chart(archive, part)
             for part in sorted(name for name in names if CHART_PART.match(name))
@@ -188,18 +195,51 @@ def _capture_formulas(worksheet: ElementTree.Element) -> list[dict[str, Any]]:
     return entries
 
 
+def _capture_defined_names(
+    workbook: ElementTree.Element, sheet_names: list[str]
+) -> list[dict[str, Any]]:
+    """One entry per definition, scope kept, so same-spelled names do not collide."""
+    entries: list[dict[str, Any]] = []
+    for element in workbook.iterfind(f"{MAIN_NS}definedNames/{MAIN_NS}definedName"):
+        name = element.get("name")
+        if not name:
+            continue
+        raw_local = element.get("localSheetId")
+        local_sheet_id = int(raw_local) if raw_local is not None and raw_local.isdigit() else None
+        sheet = (
+            sheet_names[local_sheet_id]
+            if local_sheet_id is not None and local_sheet_id < len(sheet_names)
+            else None
+        )
+        entries.append({
+            "name": name,
+            "reference": (element.text or "").strip(),
+            "scope": "sheet" if local_sheet_id is not None else "workbook",
+            "local_sheet_id": local_sheet_id,
+            "sheet": sheet,
+        })
+    return entries
+
+
 def _capture_chart(archive: zipfile.ZipFile, part: str) -> dict[str, Any]:
     root = _parse(archive, part)
     series = []
     for index, element in enumerate(root.iter(f"{CHART_NS}ser")):
         index_value = element.find(f"{CHART_NS}idx")
-        series.append({
+        entry = {
             "index": int(index_value.get("val")) if index_value is not None
             and (index_value.get("val") or "").lstrip("-").isdigit() else index,
             "name_ref": _reference(element, "tx"),
             "categories_ref": _reference(element, "cat"),
             "values_ref": _reference(element, "val"),
-        })
+            "x_ref": _reference(element, "xVal"),
+            "y_ref": _reference(element, "yVal"),
+            "bubble_size_ref": _reference(element, "bubbleSize"),
+        }
+        entry["plotted_refs"] = [
+            entry[key] for key in PLOTTED_KEYS if entry[key] is not None
+        ]
+        series.append(entry)
     return {"part": part, "series": series, "series_count": len(series)}
 
 
