@@ -56,7 +56,15 @@ metadata:
    - **csv/delimited → probed table** with
      `resources/csv_dialect_probe.py`: delimiter, row widths, ragged rows,
      numeric-column hints, content digest, and convention-sidecar validation.
-   - **msg → txt thread** (MSG reader): the message thread text.
+   - **msg → txt thread** (MSG reader): the message thread text; harvest the
+     attachments with
+     `resources/msg_attachment_harvest.py <message.msg> [--corpus-root $CORPUS_ROOT] [--extract-dir DIR]`
+     (standard library only, reads the MS-CFB streams of the MS-OXMSG
+     storages): every attachment with its name, method, size and sha256, the
+     format lane it routes to (`recurse`) or `inventory-only` for images, and
+     an embedded message opened in turn so its own attachments are counted.
+     Payload bytes are written under `<parent>__att-<NN>-<name>` only when an
+     extract directory is named; by-reference data reports `not established`.
    - **pdf → txt**: deterministic text layer.
    - **pptx → txt**: slide text + tables.
 2. **Record the coverage ledger (mandatory).** In the page (a `completeness`
@@ -69,7 +77,7 @@ metadata:
    | xlsx | computed cell values (`data_only`); formulas, defined names and chart-series cell references under `resources/xlsx_formula_capture.py` | **cell formatting, embedded images and drawings, pivot caches, VBA, external links**; a shared-formula follower's own text (`not established`) |
    | csv/delimited | parsed rows, delimiter, field counts, content digest | **units, sign conventions, coordinate frames, producer quirks unless sidecar is present** |
    | pptx | slide-shape text + tables | **diagrams, plots, drawn figures, speaker notes** (often the engineering content) |
-   | msg | message thread text | **attachments** (dropped) |
+   | msg | message thread text; attachment inventory and payloads under `resources/msg_attachment_harvest.py` | **attachment contents until each is recursed through its lane**; message body formatting (RTF/HTML), recipients and headers, by-reference attachment data, OLE storage attachments, S/MIME part contents |
    | docx | text + tables | **embedded images/figures** |
    | pdf | text layer | **images/figures/scanned regions** |
    | solver **output listing** (ASCII) | result tables in the text block | nothing if it *is* a listing — but **a same-extension file may be a run-script** (report-definition that generates results elsewhere); classify by first lines, not suffix |
@@ -129,6 +137,11 @@ metadata:
   `python3 -m unittest tests.test_xlsx_formula_capture`: every reported value is
   read from a package part, and the result carries the file sha256, the
   corpus-relative path when a root is given, and the lane's remaining known loss.
+- The msg attachment harvest is checked by
+  `python3 -m unittest tests.test_msg_attachment_harvest` against synthetic
+  compound files: names, methods, sizes and sha256 read from the streams, an
+  embedded message recursed, by-reference data `not established`, and no
+  attachment name able to write outside the extract directory.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a
   convention sidecar before numeric engineering data is considered usable.
