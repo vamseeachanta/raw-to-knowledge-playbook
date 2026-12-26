@@ -66,7 +66,15 @@ metadata:
      Payload bytes are written under `<parent>__att-<NN>-<name>` only when an
      extract directory is named; by-reference data reports `not established`.
    - **pdf → txt**: deterministic text layer.
-   - **pptx → txt**: slide text + tables.
+   - **pptx → txt**: slide text + tables; add the diagram, chart and notes layer
+     with `resources/pptx_diagram_capture.py <deck.pptx> [--corpus-root $CORPUS_ROOT]`
+     (standard library only, reads the PresentationML parts): shapes with their
+     geometry and text per paragraph, connectors with both glue points resolved
+     to shape names, group membership, SmartArt nodes and links, chart series
+     references with their cached values as published, the picture inventory
+     (media part, size, sha256, alt text; pixels not read) and the speaker
+     notes. A connector end that is not glued, and a linked picture, report
+     `not established`.
 2. **Record the coverage ledger (mandatory).** In the page (a `completeness`
    field or a coverage/status section — the campaign used a body status section),
    state per this format what was captured AND what was **not**, from the
@@ -76,7 +84,7 @@ metadata:
    |---|---|---|
    | xlsx | computed cell values (`data_only`); formulas, defined names and chart-series cell references under `resources/xlsx_formula_capture.py` | **cell formatting, embedded images and drawings, pivot caches, VBA, external links**; a shared-formula follower's own text (`not established`) |
    | csv/delimited | parsed rows, delimiter, field counts, content digest | **units, sign conventions, coordinate frames, producer quirks unless sidecar is present** |
-   | pptx | slide-shape text + tables | **diagrams, plots, drawn figures, speaker notes** (often the engineering content) |
+   | pptx | slide-shape text + tables; shapes, connector glue, groups, SmartArt nodes and links, chart references and cached values, picture inventory and speaker notes under `resources/pptx_diagram_capture.py` | **picture contents (no vision pass), freeform path coordinates, SmartArt layout, embedded OLE objects and chart workbooks, equations, ink, media, animation**; an unglued connector end (`not established`) |
    | msg | message thread text; attachment inventory and payloads under `resources/msg_attachment_harvest.py` | **attachment contents until each is recursed through its lane**; message body formatting (RTF/HTML), recipients and headers, by-reference attachment data, OLE storage attachments, S/MIME part contents |
    | docx | text + tables | **embedded images/figures** |
    | pdf | text layer | **images/figures/scanned regions** |

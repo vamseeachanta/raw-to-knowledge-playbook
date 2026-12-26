@@ -428,6 +428,7 @@ jobs:
           uv run python -m unittest tests.test_validate_ace_wave2_spreadsheet_csv
           uv run python -m unittest tests.test_xlsx_formula_capture
           uv run python -m unittest tests.test_msg_attachment_harvest
+          uv run python -m unittest tests.test_pptx_diagram_capture
 
       - name: Runnable example — Office census finds what a text extract misses
         working-directory: examples/office-census
