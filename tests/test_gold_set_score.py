@@ -17,11 +17,19 @@ from tempfile import TemporaryDirectory
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = REPO_ROOT / "skills" / "format-coverage-ledger" / "resources"
 GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "xlsx-formula-synthetic-01"
+PPTX_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "pptx-diagram-synthetic-01"
 sys.path.insert(0, str(RESOURCES))
 sys.path.insert(0, str(GOLD_DIR))
+sys.path.insert(0, str(PPTX_GOLD_DIR))
 
-from gold_set_score import score_items, score_xlsx_formula_case  # noqa: E402
+from gold_set_score import (  # noqa: E402
+    pptx_items,
+    score_items,
+    score_pptx_case,
+    score_xlsx_formula_case,
+)
 from build_workbook import build_workbook  # noqa: E402
+from build_deck import build_deck  # noqa: E402
 
 
 def item(sheet: str, cell: str, value: str | None) -> dict:
@@ -126,6 +134,65 @@ class XlsxFormulaGoldCaseTest(unittest.TestCase):
                 capture_output=True, text=True, check=True)
         result = json.loads(completed.stdout)
         self.assertEqual(result["matched"], 5)
+        self.assertNotIn(tmp, completed.stdout)
+
+
+class PptxGoldCaseTest(unittest.TestCase):
+    def test_synthetic_case_scores_unglued_connector_loss(self) -> None:
+        gold = json.loads((PPTX_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            deck = build_deck(Path(tmp) / "case.pptx")
+            result = score_pptx_case(gold, deck)
+        # Seven items are expected: two connectors, three chart points and two
+        # notes paragraphs. The connector whose end is drawn up to the pump but
+        # not glued to it is reported by the lane as not established, so recall
+        # is 6/7 and every value the lane does state is correct.
+        self.assertEqual(result["expected_count"], 7)
+        self.assertEqual(result["matched"], 6)
+        self.assertEqual(result["precision"], 1.0)
+        self.assertAlmostEqual(result["recall"], 6 / 7)
+        self.assertEqual(result["abstained"], [["1", "connector", "Flow 2"]])
+        self.assertEqual(result["wrong_value"], [])
+        self.assertEqual(result["extra"], [])
+        self.assertEqual(result["missing"], [])
+        self.assertEqual(result["case_id"], "pptx-diagram-synthetic-01")
+        self.assertEqual(len(result["deck_sha256"]), 64)
+
+    def test_lane_mismatch_is_refused(self) -> None:
+        gold = json.loads((GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            deck = build_deck(Path(tmp) / "case.pptx")
+            with self.assertRaises(ValueError):
+                score_pptx_case(gold, deck)
+
+    def test_items_name_unnamed_series_and_uncategorised_points(self) -> None:
+        capture = {"slides": [{"number": 3, "connectors": [], "notes": None, "charts": [
+            {"name": "Chart 7", "series": [
+                {"index": 0, "name_cache": [], "categories_cache": [], "values_cache": ["4", "5"]}]}]}]}
+        self.assertEqual(pptx_items(capture), [
+            {"slide": "3", "kind": "chart", "key": "Chart 7/series 0/point 0", "value": "4"},
+            {"slide": "3", "kind": "chart", "key": "Chart 7/series 0/point 1", "value": "5"},
+        ])
+
+    def test_slide_with_missing_part_gives_no_items(self) -> None:
+        capture = {"slides": [{"number": 1, "part": None, "note": "not established"}]}
+        self.assertEqual(pptx_items(capture), [])
+
+    def test_deck_build_is_byte_reproducible(self) -> None:
+        with TemporaryDirectory() as tmp:
+            first = build_deck(Path(tmp) / "a.pptx").read_bytes()
+            second = build_deck(Path(tmp) / "b.pptx").read_bytes()
+        self.assertEqual(first, second)
+
+    def test_cli_scores_a_deck(self) -> None:
+        with TemporaryDirectory() as tmp:
+            deck = build_deck(Path(tmp) / "case.pptx")
+            completed = subprocess.run(
+                [sys.executable, str(RESOURCES / "gold_set_score.py"),
+                 "--gold", str(PPTX_GOLD_DIR / "expected.json"), "--pptx", str(deck)],
+                capture_output=True, text=True, check=True)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["matched"], 6)
         self.assertNotIn(tmp, completed.stdout)
 
 
