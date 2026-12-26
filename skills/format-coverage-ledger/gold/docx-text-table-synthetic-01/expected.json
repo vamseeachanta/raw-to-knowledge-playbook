@@ -1,0 +1,24 @@
+{
+  "case_id": "docx-text-table-synthetic-01",
+  "lane": "docx-text-tables",
+  "source": "synthetic document written by build_document.py in this folder",
+  "method": "Expected values written by hand from the document construction, not from the lane output. Body paragraphs outside tables are numbered from 1 in document order, runs joined, a tab as a tab character, a tracked change read as accepted (inserted text kept, deleted text dropped). A table cell is keyed 't<table>/r<row>/c<grid column>', numbered from 1; a cell spanning grid columns is keyed by its first column. The Note cell of rows 2 and 3 is one vertically merged cell, so a reader keying the table by rows reads 'Within limit' in both rows.",
+  "items": [
+    {"kind": "paragraph", "key": "1", "value": "Pump test summary"},
+    {"kind": "paragraph", "key": "2", "value": "Flow rate was 42.5 m3/h."},
+    {"kind": "paragraph", "key": "3", "value": "Item\tValue"},
+    {"kind": "paragraph", "key": "4", "value": "Status: approved"},
+    {"kind": "paragraph", "key": "5", "value": "End of summary."},
+    {"kind": "cell", "key": "t1/r1/c1", "value": "Stage"},
+    {"kind": "cell", "key": "t1/r1/c2", "value": "Pressure (bar)"},
+    {"kind": "cell", "key": "t1/r1/c3", "value": "Note"},
+    {"kind": "cell", "key": "t1/r2/c1", "value": "Stage 1"},
+    {"kind": "cell", "key": "t1/r2/c2", "value": "12.0"},
+    {"kind": "cell", "key": "t1/r2/c3", "value": "Within limit"},
+    {"kind": "cell", "key": "t1/r3/c1", "value": "Stage 2"},
+    {"kind": "cell", "key": "t1/r3/c2", "value": "14.5"},
+    {"kind": "cell", "key": "t1/r3/c3", "value": "Within limit"},
+    {"kind": "cell", "key": "t1/r4/c1", "value": "Total stages"},
+    {"kind": "cell", "key": "t1/r4/c3", "value": "2"}
+  ]
+}

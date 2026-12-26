@@ -19,14 +19,18 @@ RESOURCES = REPO_ROOT / "skills" / "format-coverage-ledger" / "resources"
 GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "xlsx-formula-synthetic-01"
 PPTX_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "pptx-diagram-synthetic-01"
 MSG_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "msg-attachment-synthetic-01"
+DOCX_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "docx-text-table-synthetic-01"
 sys.path.insert(0, str(RESOURCES))
 sys.path.insert(0, str(GOLD_DIR))
 sys.path.insert(0, str(PPTX_GOLD_DIR))
 sys.path.insert(0, str(MSG_GOLD_DIR))
+sys.path.insert(0, str(DOCX_GOLD_DIR))
 
 from gold_set_score import (  # noqa: E402
+    docx_items,
     msg_items,
     pptx_items,
+    score_docx_case,
     score_items,
     score_msg_case,
     score_pptx_case,
@@ -35,6 +39,7 @@ from gold_set_score import (  # noqa: E402
 from build_workbook import build_workbook  # noqa: E402
 from build_deck import build_deck  # noqa: E402
 from build_message import build_message  # noqa: E402
+from build_document import build_document  # noqa: E402
 
 
 def item(sheet: str, cell: str, value: str | None) -> dict:
@@ -270,6 +275,68 @@ class MsgGoldCaseTest(unittest.TestCase):
         result = json.loads(completed.stdout)
         self.assertEqual(result["matched"], 26)
         self.assertNotIn(tmp, completed.stdout)
+
+
+class DocxGoldCaseTest(unittest.TestCase):
+    def test_synthetic_case_scores_vertical_merge_loss(self) -> None:
+        gold = json.loads((DOCX_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            document = build_document(Path(tmp) / "case.docx")
+            result = score_docx_case(gold, document)
+        # Sixteen items: five body paragraphs and eleven table cells. The lane
+        # joins runs, keeps the tab and reads the tracked change as accepted, so
+        # every value it states is correct. The Note cell of row 3 continues the
+        # vertical merge started in row 2; it holds no text of its own, so the
+        # lane abstains where a reader reads "Within limit": recall 15/16.
+        self.assertEqual(result["expected_count"], 16)
+        self.assertEqual(result["matched"], 15)
+        self.assertEqual(result["precision"], 1.0)
+        self.assertEqual(result["recall"], 15 / 16)
+        self.assertEqual(result["abstained"], [["cell", "t1/r3/c3"]])
+        self.assertEqual(result["wrong_value"], [])
+        self.assertEqual(result["extra"], [])
+        self.assertEqual(result["missing"], [])
+        self.assertEqual(result["case_id"], "docx-text-table-synthetic-01")
+        self.assertEqual(len(result["document_sha256"]), 64)
+
+    def test_lane_mismatch_is_refused(self) -> None:
+        gold = json.loads((PPTX_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            document = build_document(Path(tmp) / "case.docx")
+            with self.assertRaises(ValueError):
+                score_docx_case(gold, document)
+
+    def test_items_key_cells_by_table_row_and_grid_column(self) -> None:
+        capture = {
+            "paragraphs": [{"index": 1, "style": None, "text": "A"}],
+            "tables": [{"index": 1, "rows": [[
+                {"grid_column": 1, "grid_span": 2, "text": "B", "merge": None},
+                {"grid_column": 3, "grid_span": 1, "text": None, "merge": "continue"},
+            ]]}],
+        }
+        self.assertEqual(docx_items(capture), [
+            {"kind": "paragraph", "key": "1", "value": "A"},
+            {"kind": "cell", "key": "t1/r1/c1", "value": "B"},
+            {"kind": "cell", "key": "t1/r1/c3", "value": None},
+        ])
+
+    def test_document_build_is_byte_reproducible(self) -> None:
+        with TemporaryDirectory() as tmp:
+            first = build_document(Path(tmp) / "a.docx").read_bytes()
+            second = build_document(Path(tmp) / "b.docx").read_bytes()
+        self.assertEqual(first, second)
+
+    def test_cli_scores_a_document(self) -> None:
+        with TemporaryDirectory() as tmp:
+            document = build_document(Path(tmp) / "case.docx")
+            completed = subprocess.run(
+                [sys.executable, str(RESOURCES / "gold_set_score.py"),
+                 "--gold", str(DOCX_GOLD_DIR / "expected.json"), "--docx", str(document)],
+                check=True, capture_output=True, text=True,
+            )
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["matched"], 15)
+        self.assertNotIn(str(document.parent), completed.stdout)
 
 
 if __name__ == "__main__":
