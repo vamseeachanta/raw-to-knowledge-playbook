@@ -1,0 +1,15 @@
+{
+  "case_id": "xlsx-formula-synthetic-01",
+  "lane": "xlsx-formula-chart",
+  "source": "synthetic workbook written by build_workbook.py in this folder",
+  "method": "Expected formulas written by hand from the workbook construction, not from the lane output. The follower texts C4 and C5 are the shared master B3/1000 translated by hand one and two rows down.",
+  "items": [
+    {"sheet": "Loads", "cell": "B2", "value": "A2*9.81"},
+    {"sheet": "Loads", "cell": "C3", "value": "B3/1000"},
+    {"sheet": "Loads", "cell": "C4", "value": "B4/1000"},
+    {"sheet": "Loads", "cell": "C5", "value": "B5/1000"},
+    {"sheet": "Summary", "cell": "A1", "value": "SUM(Loads!C3:C5)"},
+    {"sheet": "Summary", "cell": "A2", "value": "MAX(Loads!B2:B5)"},
+    {"sheet": "Summary", "cell": "A3", "value": "SUM(Loads!B2:B3*2)"}
+  ]
+}

@@ -150,6 +150,18 @@ metadata:
   compound files: names, methods, sizes and sha256 read from the streams, an
   embedded message recursed, by-reference data `not established`, and no
   attachment name able to write outside the extract directory.
+- Correctness against a hand-written answer is scored by
+  `resources/gold_set_score.py --gold <expected.json> --xlsx <workbook>`:
+  value precision (matched over values the lane stated) and value recall
+  (matched over expected values); a lane's own `not established` counts as a
+  recall miss, not a wrong value, and a zero denominator is reported as not
+  established. The first gold case, `gold/xlsx-formula-synthetic-01/`, is a
+  synthetic workbook built byte-for-byte by `build_workbook.py` with seven
+  formulas written by hand in `expected.json`. The xlsx formula lane scores
+  precision 1.000 and recall 0.714 (5 of 7) on it: the two shared-formula
+  followers are the measured loss. `python3 -m unittest tests.test_gold_set_score`
+  pins the scorer and that result. Gold cases for the other lanes, and cases
+  drawn from cleared real documents, are not yet built.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a
   convention sidecar before numeric engineering data is considered usable.

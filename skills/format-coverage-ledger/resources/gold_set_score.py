@@ -1,0 +1,147 @@
+"""Score a lane's extraction against a hand-verified gold case (issue #33).
+
+Why this exists
+---------------
+The verify loop checks fidelity: the extract matches the source binary. It does
+not check correctness against an answer a person wrote down independently. This
+scorer turns a gold case (expected values written by hand) and a lane's output
+into a repeatable number per lane: value precision and value recall.
+
+Definitions
+-----------
+Each item is one value at one key; the xlsx formula lane keys an item by sheet
+name and cell reference and its value is the formula text (exact string match,
+no normalisation). For a gold case with ``E`` expected items and a lane output:
+
+- ``matched``: keys present in both with the same value.
+- ``wrong_value``: keys present in both with different values.
+- ``abstained``: keys the lane reports with value ``None`` (its own
+  ``not established``). An abstention is not a wrong answer, so it is left out
+  of the precision denominator; it is still a miss for recall.
+- ``extra``: keys the lane states that the gold case does not hold.
+- ``missing``: expected keys the lane does not report at all.
+
+``precision = matched / (matched + wrong_value + extra)`` and
+``recall = matched / E``. A zero denominator gives ``None`` with a note, never 0
+or 1. Duplicate keys, and values that are neither text nor ``None``, are refused.
+
+Usage
+-----
+``python3 gold_set_score.py --gold expected.json --xlsx workbook.xlsx`` runs the
+xlsx formula lane on the workbook and prints the score as JSON. Standard library
+only. The output names the workbook by sha256, never by host path.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+__all__ = ["score_items", "score_xlsx_formula_case", "xlsx_formula_items"]
+
+KEY_FIELDS = ("sheet", "cell")
+
+
+def score_items(
+    expected: list[dict[str, Any]],
+    actual: list[dict[str, Any]],
+    key_fields: tuple[str, ...] = KEY_FIELDS,
+) -> dict[str, Any]:
+    """Compare expected and actual items and return counts, lists and rates."""
+    gold = _index(expected, key_fields, "expected")
+    found = _index(actual, key_fields, "actual")
+    matched: list[list[str]] = []
+    wrong: list[dict[str, Any]] = []
+    abstained: list[list[str]] = []
+    extra: list[list[str]] = []
+    for key, value in found.items():
+        if value is None:
+            abstained.append(list(key))
+        elif key not in gold:
+            extra.append(list(key))
+        elif gold[key] == value:
+            matched.append(list(key))
+        else:
+            wrong.append({"key": list(key), "expected": gold[key], "actual": value})
+    missing = [list(key) for key in gold if key not in found]
+    stated = len(matched) + len(wrong) + len(extra)
+    notes: dict[str, str] = {}
+    precision = _rate(len(matched), stated, "precision", "the lane stated no value", notes)
+    recall = _rate(len(matched), len(gold), "recall", "the gold case holds no item", notes)
+    return {
+        "expected_count": len(gold),
+        "actual_count": len(found),
+        "matched": len(matched),
+        "wrong_value": wrong,
+        "abstained": abstained,
+        "extra": extra,
+        "missing": missing,
+        "precision": precision,
+        "recall": recall,
+        "notes": notes,
+    }
+
+
+def xlsx_formula_items(capture: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flatten an ``xlsx_formula_capture`` result into scorer items."""
+    return [
+        {"sheet": sheet["name"], "cell": entry["cell"], "value": entry["formula"]}
+        for sheet in capture["sheets"]
+        for entry in sheet["formulas"]
+    ]
+
+
+def score_xlsx_formula_case(gold: dict[str, Any], workbook: str | Path) -> dict[str, Any]:
+    """Run the xlsx formula lane on ``workbook`` and score it against ``gold``."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from xlsx_formula_capture import LANE, capture_xlsx
+
+    if gold.get("lane") != LANE:
+        raise ValueError(f"gold case lane {gold.get('lane')!r} is not {LANE!r}")
+    capture = capture_xlsx(workbook)
+    result = score_items(gold["items"], xlsx_formula_items(capture))
+    return {
+        "case_id": gold.get("case_id"),
+        "lane": LANE,
+        "workbook_sha256": capture["source"]["sha256"],
+        **result,
+    }
+
+
+def _index(
+    items: list[dict[str, Any]], key_fields: tuple[str, ...], side: str
+) -> dict[tuple[str, ...], str | None]:
+    index: dict[tuple[str, ...], str | None] = {}
+    for entry in items:
+        key = tuple(str(entry[field]) for field in key_fields)
+        value = entry.get("value")
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"{side} value at {list(key)} is {type(value).__name__}, not text or None")
+        if key in index:
+            raise ValueError(f"{side} items hold key {list(key)} more than once")
+        index[key] = value
+    return index
+
+
+def _rate(numerator: int, denominator: int, name: str, reason: str, notes: dict[str, str]) -> float | None:
+    if denominator == 0:
+        notes[name] = f"not established: {reason}"
+        return None
+    return numerator / denominator
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--gold", required=True, help="gold case JSON with an items list")
+    parser.add_argument("--xlsx", required=True, help="workbook to run the xlsx formula lane on")
+    args = parser.parse_args(argv)
+    gold = json.loads(Path(args.gold).read_text(encoding="utf-8"))
+    json.dump(score_xlsx_formula_case(gold, args.xlsx), sys.stdout, indent=2)
+    sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
