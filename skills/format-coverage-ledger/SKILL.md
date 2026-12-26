@@ -210,6 +210,18 @@ metadata:
   `pdftotext` read the same line as the control characters U+0001 to U+0004
   (a wrong value, not an abstention); it is not scored here. Cases drawn from cleared real documents
   are not yet built.
+- Each lane is rated by `resources/lane_maturity.py` (`--markdown` for the
+  table) on fidelity (gold-case precision), completeness (gold-case recall plus
+  the lane's own `KNOWN_LOSS`), verification (a unit-test module and a scored
+  gold case) and reproducibility (the gold source built twice gives the same
+  sha256, and the lane run twice gives the same capture). The numbers are
+  recomputed from the gold cases on every run. Level 0 is not established,
+  level 1 is synthetic gold cases only, and level 2 needs at least one gold case
+  from a cleared real document. On main every lane is at level 1 on all four
+  dimensions, so no lane is trusted for real documents yet; the missing
+  evidence is a cleared real-document gold case per lane.
+  `python3 -m unittest tests.test_lane_maturity` pins that no lane is rated
+  above its evidence.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a
   convention sidecar before numeric engineering data is considered usable.
