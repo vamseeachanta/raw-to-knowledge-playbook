@@ -49,6 +49,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
+import importlib.util
 import json
 import sys
 from dataclasses import dataclass
@@ -210,14 +211,33 @@ def to_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _load_builder(spec: LaneSpec, folder: Path) -> Any:
+    """Load the builder module from this case's own folder.
+
+    ``importlib.import_module`` caches a module by name, so a second gold case of
+    the same lane would be built by the first case's file. The file is loaded
+    under a name unique to the folder and is not left in ``sys.modules``.
+    """
+    path = folder / f"{spec.builder_module}.py"
+    name = f"_gold_builder_{hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:16]}"
+    module_spec = importlib.util.spec_from_file_location(name, path)
+    if module_spec is None or module_spec.loader is None:
+        raise ImportError(f"cannot load {spec.builder_module}.py from gold case {folder.name}")
+    module = importlib.util.module_from_spec(module_spec)
+    sys.modules[name] = module
+    sys.path.insert(0, str(folder))
+    try:
+        module_spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(folder))
+        sys.modules.pop(name, None)
+    return module
+
+
 def _run_case(spec: LaneSpec, folder: Path, capture: Callable[..., dict[str, Any]],
               scorer: Callable[[dict[str, Any], Path], dict[str, Any]]) -> dict[str, Any]:
     gold = json.loads((folder / "expected.json").read_text(encoding="utf-8"))
-    sys.path.insert(0, str(folder))
-    try:
-        build = getattr(importlib.import_module(spec.builder_module), spec.builder)
-    finally:
-        sys.path.remove(str(folder))
+    build = getattr(_load_builder(spec, folder), spec.builder)
     with TemporaryDirectory() as first, TemporaryDirectory() as second:
         name = f"{gold['case_id']}{spec.suffix}"
         path_a = build(Path(first) / name)
