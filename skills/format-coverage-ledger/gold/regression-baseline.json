@@ -55,10 +55,10 @@
       "case_id": "xlsx-formula-synthetic-01",
       "expected_json_sha256": "d3fe46267bc27e870a9c475e0c1e99a71de73a114141b249a8249d522a0c67a0",
       "case_file_sha256": "e2c3d344d8ac4dd932df2d4e7538055c2ff5de60d40bd40ff16d1f087ae1b6dc",
-      "matched": 5,
+      "matched": 7,
       "expected": 7,
-      "stated": 5,
-      "abstained": 2,
+      "stated": 7,
+      "abstained": 0,
       "wrong_value": 0,
       "missing": 0
     }

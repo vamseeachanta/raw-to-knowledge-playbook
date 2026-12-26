@@ -144,9 +144,9 @@ class XlsxFormulaCaptureTest(unittest.TestCase):
         self.assertEqual("shared_master", formulas["B3"]["kind"])
         self.assertEqual("B2*2", formulas["B3"]["formula"])
         self.assertEqual("shared_follower", formulas["B4"]["kind"])
-        self.assertIsNone(formulas["B4"]["formula"])
+        self.assertEqual("B3*2", formulas["B4"]["formula"])
         self.assertEqual("B3", formulas["B4"]["shared_master_cell"])
-        self.assertEqual("not established", formulas["B4"]["note"])
+        self.assertEqual("translated from the shared master", formulas["B4"]["note"])
 
     def test_cells_without_a_formula_are_not_reported(self):
         cells = {entry["cell"] for entry in self.result["sheets"][0]["formulas"]}
@@ -279,3 +279,53 @@ class XlsxFormulaCaptureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharedFormulaTranslationTest(unittest.TestCase):
+    """The follower text is the master with its relative references moved by the
+    follower's row and column offset (ECMA-376 Part 1, ``f`` element, shared
+    formulas). Anything the translator does not understand is refused."""
+
+    def setUp(self):
+        from xlsx_formula_capture import translate_shared_formula
+        self.translate = translate_shared_formula
+
+    def test_relative_parts_move_and_absolute_parts_stay(self):
+        self.assertEqual("B4/1000", self.translate("B3/1000", 1, 0))
+        self.assertEqual("$A$1+$A4+C$2+D5", self.translate("$A$1+$A3+B$2+C4", 1, 1))
+        self.assertEqual("SUM(C4:D6)", self.translate("SUM(B2:C4)", 2, 1))
+
+    def test_sheet_qualified_references_move(self):
+        self.assertEqual("Loads!C5*'Rate sheet'!$B$1+'Rate sheet'!B3",
+                         self.translate("Loads!C3*'Rate sheet'!$B$1+'Rate sheet'!B1", 2, 0))
+
+    def test_strings_functions_numbers_and_sheet_names_are_not_references(self):
+        self.assertEqual('IF(LOG10(A2)>1.5E3,"A1",AB1!C3)',
+                         self.translate('IF(LOG10(A1)>1.5E3,"A1",AB1!C2)', 1, 0))
+
+    def test_unreadable_or_out_of_grid_results_are_refused(self):
+        self.assertIsNone(self.translate("A1*2", -1, 0))       # row 0: #REF!
+        self.assertIsNone(self.translate("SUM(A:A)", 1, 0))     # whole column
+        self.assertIsNone(self.translate("SUM(1:1)", 0, 1))     # whole row
+        self.assertIsNone(self.translate("Table1[Load]*2", 1, 0))  # structured reference
+        self.assertIsNone(self.translate("[1]Sheet1!A1", 1, 0))  # external workbook
+        self.assertIsNone(self.translate("a1*2", 1, 0))         # lower-case reference shape
+        self.assertIsNone(self.translate("XFD1+1", 0, 1))       # past the last column
+        self.assertIsNone(self.translate('"open', 1, 0))         # unterminated string
+
+    def test_follower_outside_the_master_range_is_not_established(self):
+        from xlsx_formula_capture import _capture_formulas
+        import xml.etree.ElementTree as ElementTree
+        sheet = ElementTree.fromstring(
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+            '<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">B1</f></c></row>'
+            '<row r="2"><c r="A2"><f t="shared" si="0"/></c></row>'
+            '<row r="3"><c r="A3"><f t="shared" si="0"/></c></row>'
+            '<row r="4"><c r="A4"><f t="shared" si="7"/></c></row>'
+            '</sheetData></worksheet>')
+        formulas = {entry["cell"]: entry for entry in _capture_formulas(sheet)}
+        self.assertEqual("B2", formulas["A2"]["formula"])
+        self.assertIsNone(formulas["A3"]["formula"])
+        self.assertEqual("not established", formulas["A3"]["note"])
+        self.assertIsNone(formulas["A4"]["formula"])
+        self.assertIsNone(formulas["A4"]["shared_master_cell"])

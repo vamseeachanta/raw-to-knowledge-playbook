@@ -40,7 +40,7 @@ class GoldRegressionTest(unittest.TestCase):
 
     def test_baseline_scores_are_the_pinned_scorer_results(self) -> None:
         pinned = {
-            "xlsx-formula-synthetic-01": (5, 7),
+            "xlsx-formula-synthetic-01": (7, 7),
             "pptx-diagram-synthetic-01": (6, 7),
             "msg-attachment-synthetic-01": (26, 26),
             "docx-text-table-synthetic-01": (16, 16),
