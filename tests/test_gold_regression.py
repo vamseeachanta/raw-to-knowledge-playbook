@@ -43,7 +43,7 @@ class GoldRegressionTest(unittest.TestCase):
             "xlsx-formula-synthetic-01": (5, 7),
             "pptx-diagram-synthetic-01": (6, 7),
             "msg-attachment-synthetic-01": (26, 26),
-            "docx-text-table-synthetic-01": (15, 16),
+            "docx-text-table-synthetic-01": (16, 16),
             "pdf-text-synthetic-01": (6, 7),
         }
         for case_id, (matched, expected) in pinned.items():

@@ -7,10 +7,10 @@
       "case_id": "docx-text-table-synthetic-01",
       "expected_json_sha256": "275cdbe86a6e310159e6b8bae5757c2cd721b13edb1e95cc8aa6c9b44c705ab6",
       "case_file_sha256": "d5759d2dcf61cc45e8fe833fe05e38539c3711c1cf4116dbce1f2061e3d9d8dd",
-      "matched": 15,
+      "matched": 16,
       "expected": 16,
-      "stated": 15,
-      "abstained": 1,
+      "stated": 16,
+      "abstained": 0,
       "wrong_value": 0,
       "missing": 0
     },

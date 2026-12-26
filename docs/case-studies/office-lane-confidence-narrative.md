@@ -59,7 +59,7 @@ The issue record describes the starting point.
 | `xlsx-formula-chart` | `xlsx-formula-synthetic-01` | 5 of 7 | 1.000 | two shared-formula follower cells (`Loads!C4`, `Loads!C5`) are abstained |
 | `pptx-diagram-chart-notes` | `pptx-diagram-synthetic-01` | 6 of 7 | 1.000 | a connector drawn to a box but not glued to it |
 | `msg-attachment-harvest` | `msg-attachment-synthetic-01` | 26 of 26 | 1.000 | none on this case; size and sha256 of a by-reference attachment are stated as not established |
-| `docx-text-tables` | `docx-text-table-synthetic-01` | 15 of 16 | 1.000 | the vertical-merge continuation cell |
+| `docx-text-tables` | `docx-text-table-synthetic-01` | 16 of 16 | 1.000 | none on this case; a vertical-merge continuation cell with no restart cell of the same span above is stated as not established |
 | `pdf-text-layer` | `pdf-text-synthetic-01` | 6 of 7 | 1.000 | a line in a composite font with no ToUnicode CMap |
 
 Each lost value is abstained, not guessed: the lane states that it does not
