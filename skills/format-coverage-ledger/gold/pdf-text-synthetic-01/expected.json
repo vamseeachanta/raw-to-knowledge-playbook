@@ -1,0 +1,15 @@
+{
+  "case_id": "pdf-text-synthetic-01",
+  "lane": "pdf-text-layer",
+  "source": "synthetic pdf written by build_pdf.py in this folder",
+  "method": "Expected values written by hand from the pdf construction, not from the lane output. An item is keyed by page and line, both numbered from 1; lines are in content-stream order. The value is the text a person reads on the rendered line. Line 2 of page 2 is drawn in a Type 3 font whose glyph procedures in the file draw T, I, L and E (checked on a rendering of the page); its codes go through non-standard glyph names and there is no ToUnicode CMap, so the file maps them to no character.",
+  "items": [
+    {"page": "1", "line": "1", "value": "Pump test summary"},
+    {"page": "1", "line": "2", "value": "Flow rate was 42.5 m3/h."},
+    {"page": "1", "line": "3", "value": "Status: approved"},
+    {"page": "1", "line": "4", "value": "Pressure (bar): 12"},
+    {"page": "2", "line": "1", "value": "Total stages: 2"},
+    {"page": "2", "line": "2", "value": "TILE"},
+    {"page": "2", "line": "3", "value": "Checked by QA at 21 \u00b0C"}
+  ]
+}

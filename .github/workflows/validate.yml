@@ -430,6 +430,7 @@ jobs:
           uv run python -m unittest tests.test_msg_attachment_harvest
           uv run python -m unittest tests.test_pptx_diagram_capture
           uv run python -m unittest tests.test_docx_text_capture
+          uv run python -m unittest tests.test_pdf_text_capture
           uv run python -m unittest tests.test_gold_set_score
 
       - name: Runnable example — Office census finds what a text extract misses

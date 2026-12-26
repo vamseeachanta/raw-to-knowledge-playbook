@@ -44,12 +44,18 @@ The docx text and table lane keys an item by kind and key: a body paragraph
 cell keyed by its first grid column) is its text. A cell continuing a vertical
 merge has no text of its own and is an abstention.
 
+The pdf text-layer lane keys an item by page and line, both numbered from 1,
+lines in content-stream order; the value is the line's text. A line the lane
+cannot decode (a composite font without a ToUnicode CMap) is an abstention; a
+page it cannot read gives no items.
+
 Usage
 -----
 ``python3 gold_set_score.py --gold expected.json --xlsx workbook.xlsx`` runs the
 xlsx formula lane on the workbook, ``--pptx deck.pptx`` runs the pptx lane on a
 deck, ``--msg message.msg`` runs the msg lane on a message and
-``--docx document.docx`` runs the docx lane on a document; each prints the
+``--docx document.docx`` runs the docx lane on a document and ``--pdf file.pdf``
+runs the pdf text-layer lane on a pdf; each prints the
 score as JSON. Standard library only. The output
 names the source file by sha256, never by host path.
 """
@@ -61,13 +67,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__all__ = ["docx_items", "msg_items", "pptx_items", "score_docx_case", "score_items", "score_msg_case", "score_pptx_case",
-           "score_xlsx_formula_case", "xlsx_formula_items"]
+__all__ = ["docx_items", "msg_items", "pdf_items", "pptx_items", "score_docx_case", "score_items", "score_msg_case",
+           "score_pdf_case", "score_pptx_case", "score_xlsx_formula_case", "xlsx_formula_items"]
 
 KEY_FIELDS = ("sheet", "cell")
 PPTX_KEY_FIELDS = ("slide", "kind", "key")
 MSG_KEY_FIELDS = ("attachment", "field")
 DOCX_KEY_FIELDS = ("kind", "key")
+PDF_KEY_FIELDS = ("page", "line")
 NOT_ESTABLISHED = "not established"
 
 
@@ -253,6 +260,33 @@ def score_docx_case(gold: dict[str, Any], document: str | Path) -> dict[str, Any
         **result,
     }
 
+
+def pdf_items(capture: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flatten a ``pdf_text_capture`` result into scorer items."""
+    return [
+        {"page": str(page["number"]), "line": str(line["number"]), "value": line["text"]}
+        for page in capture["pages"]
+        for line in page["lines"]
+    ]
+
+
+def score_pdf_case(gold: dict[str, Any], pdf: str | Path) -> dict[str, Any]:
+    """Run the pdf text-layer lane on ``pdf`` and score it against ``gold``."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from pdf_text_capture import LANE, capture_pdf
+
+    if gold.get("lane") != LANE:
+        raise ValueError(f"gold case lane {gold.get('lane')!r} is not {LANE!r}")
+    capture = capture_pdf(pdf)
+    result = score_items(gold["items"], pdf_items(capture), PDF_KEY_FIELDS)
+    return {
+        "case_id": gold.get("case_id"),
+        "lane": LANE,
+        "pdf_sha256": capture["source"]["sha256"],
+        **result,
+    }
+
+
 def _index(
     items: list[dict[str, Any]], key_fields: tuple[str, ...], side: str
 ) -> dict[tuple[str, ...], str | None]:
@@ -283,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--pptx", help="deck to run the pptx diagram, chart and notes lane on")
     source.add_argument("--msg", help="message to run the msg attachment-harvest lane on")
     source.add_argument("--docx", help="document to run the docx text and table lane on")
+    source.add_argument("--pdf", help="pdf to run the pdf text-layer lane on")
     args = parser.parse_args(argv)
     gold = json.loads(Path(args.gold).read_text(encoding="utf-8"))
     if args.xlsx:
@@ -291,8 +326,10 @@ def main(argv: list[str] | None = None) -> int:
         result = score_pptx_case(gold, args.pptx)
     elif args.msg:
         result = score_msg_case(gold, args.msg)
-    else:
+    elif args.docx:
         result = score_docx_case(gold, args.docx)
+    else:
+        result = score_pdf_case(gold, args.pdf)
     json.dump(result, sys.stdout, indent=2)
     sys.stdout.write("\n")
     return 0

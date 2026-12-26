@@ -72,7 +72,13 @@ metadata:
      an embedded message opened in turn so its own attachments are counted.
      Payload bytes are written under `<parent>__att-<NN>-<name>` only when an
      extract directory is named; by-reference data reports `not established`.
-   - **pdf → txt**: deterministic text layer.
+   - **pdf → txt**: deterministic text layer. The same lane with the standard
+     library only is `resources/pdf_text_capture.py <file.pdf> [--corpus-root $CORPUS_ROOT]`:
+     lines per page in content-stream order from `Tj`, `TJ`, `'` and `"`, with
+     ToUnicode, WinAnsi and FlateDecode read and the font restored at `Q`. A
+     line in any other font without a ToUnicode CMap (composite, Type 3,
+     MacRoman, Differences) reports `not established`; images are counted, not
+     read.
    - **pptx → txt**: slide text + tables; add the diagram, chart and notes layer
      with `resources/pptx_diagram_capture.py <deck.pptx> [--corpus-root $CORPUS_ROOT]`
      (standard library only, reads the PresentationML parts): shapes with their
@@ -94,7 +100,7 @@ metadata:
    | pptx | slide-shape text + tables; shapes, connector glue, groups, SmartArt nodes and links, chart references and cached values, picture inventory and speaker notes under `resources/pptx_diagram_capture.py` | **picture contents (no vision pass), freeform path coordinates, SmartArt layout, embedded OLE objects and chart workbooks, equations, ink, media, animation**; an unglued connector end (`not established`) |
    | msg | message thread text; attachment inventory and payloads under `resources/msg_attachment_harvest.py` | **attachment contents until each is recursed through its lane**; message body formatting (RTF/HTML), recipients and headers, by-reference attachment data, OLE storage attachments, S/MIME part contents |
    | docx | text + tables; under `resources/docx_text_capture.py` paragraph style ids, tracked changes read as accepted, cell grid column, span and merge state | **embedded images/figures, text boxes, headers, footers, footnotes, comments, list numbering labels, equations, nested tables**; a cell continuing a vertical merge (`not established`) |
-   | pdf | text layer | **images/figures/scanned regions** |
+   | pdf | text layer; under `resources/pdf_text_capture.py` lines per page in content order, ToUnicode and WinAnsi decoding, FlateDecode streams | **images/figures/scanned regions, reading order on the page, form XObject, annotation and form-field text, Differences encodings, compressed object streams (refused)**; a line in a font without ToUnicode other than a WinAnsi or unspecified simple font (`not established`) |
    | solver **output listing** (ASCII) | result tables in the text block | nothing if it *is* a listing — but **a same-extension file may be a run-script** (report-definition that generates results elsewhere); classify by first lines, not suffix |
    | solver export (`.dat`/`.txt`) | parsed values **if** plain ASCII | **UTF-16 / binary exports** read as binary (NUL bytes) — needs an encoding probe + transcode before any text lane touches it |
    | bare-geometry point file (`x y z`) | the point coordinates | **units / datum / sign convention** (not in-band) → resolve to a sidecar before promoting past `partial` |
@@ -192,7 +198,17 @@ metadata:
   continues the vertical merge is the measured loss. python-docx 1.2.0 read the
   same document as "Status: " for the tracked-change paragraph (the inserted
   run dropped) and repeated the merged and spanned cells; it is not scored here.
-  A gold case for the pdf lane, and cases drawn from cleared real documents,
+  The fifth gold case, `gold/pdf-text-synthetic-01/`, is a synthetic two-page
+  pdf built byte-for-byte by `build_pdf.py`, scored with `--pdf <file>`: seven
+  lines written by hand in `expected.json`, with a `TJ` line split by kerning,
+  word spaces as `TJ` adjustments, the `'` operator, escaped parentheses, a
+  FlateDecode page, a ToUnicode CMap and a Type 3 font whose glyphs the file
+  draws, with no ToUnicode CMap. The pdf
+  text-layer lane (`resources/pdf_text_capture.py`, standard library only)
+  scores precision 1.000 and recall 0.857 (6 of 7) on it: the line drawn in
+  the Type 3 font with no ToUnicode CMap is the measured loss. poppler
+  `pdftotext` read the same line as the control characters U+0001 to U+0004
+  (a wrong value, not an abstention); it is not scored here. Cases drawn from cleared real documents
   are not yet built.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a
