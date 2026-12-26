@@ -106,6 +106,17 @@ class XlsxFormulaGoldCaseTest(unittest.TestCase):
             second = build_workbook(Path(tmp) / "b.xlsx").read_bytes()
         self.assertEqual(first, second)
 
+    def test_package_opens_as_a_standard_workbook(self) -> None:
+        import zipfile
+        with TemporaryDirectory() as tmp:
+            with zipfile.ZipFile(build_workbook(Path(tmp) / "case.xlsx")) as archive:
+                rels = archive.read("_rels/.rels").decode("utf-8")
+                types = archive.read("[Content_Types].xml").decode("utf-8")
+        self.assertIn('Target="xl/workbook.xml"', rels)
+        self.assertIn("relationships/officeDocument", rels)
+        self.assertIn("spreadsheetml.sheet.main+xml", types)
+        self.assertEqual(types.count("spreadsheetml.worksheet+xml"), 2)
+
     def test_cli_prints_score(self) -> None:
         with TemporaryDirectory() as tmp:
             workbook = build_workbook(Path(tmp) / "case.xlsx")

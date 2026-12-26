@@ -1,7 +1,9 @@
 """Write the synthetic gold-case workbook xlsx-formula-synthetic-01 (issue #33).
 
 The workbook is written part by part as OOXML XML, with fixed ZIP entry times, so
-the same bytes come out on every run and no corpus file is needed. Its formulas
+the same bytes come out on every run and no corpus file is needed. The package
+carries the SpreadsheetML content types and the root office-document
+relationship, so a standard xlsx reader opens it too. Its formulas
 are listed by hand, with the cell each one sits in, in ``expected.json``.
 
 Usage: ``python3 build_workbook.py <out.xlsx>``. Python 3 standard library only.
@@ -19,7 +21,21 @@ CONTENT_TYPES = (
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
     '<Default Extension="xml" ContentType="application/xml"/>'
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    '<Override PartName="/xl/workbook.xml"'
+    ' ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    '<Override PartName="/xl/worksheets/sheet1.xml"'
+    ' ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    '<Override PartName="/xl/worksheets/sheet2.xml"'
+    ' ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
     "</Types>"
+)
+
+ROOT_RELS = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rId1" Target="xl/workbook.xml"'
+    ' Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"/>'
+    "</Relationships>"
 )
 
 WORKBOOK = (
@@ -66,6 +82,7 @@ SUMMARY = (
 
 PARTS = (
     ("[Content_Types].xml", CONTENT_TYPES),
+    ("_rels/.rels", ROOT_RELS),
     ("xl/workbook.xml", WORKBOOK),
     ("xl/_rels/workbook.xml.rels", WORKBOOK_RELS),
     ("xl/worksheets/sheet1.xml", LOADS),
