@@ -20,19 +20,23 @@ GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "xlsx-form
 PPTX_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "pptx-diagram-synthetic-01"
 MSG_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "msg-attachment-synthetic-01"
 DOCX_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "docx-text-table-synthetic-01"
+PDF_GOLD_DIR = REPO_ROOT / "skills" / "format-coverage-ledger" / "gold" / "pdf-text-synthetic-01"
 sys.path.insert(0, str(RESOURCES))
 sys.path.insert(0, str(GOLD_DIR))
 sys.path.insert(0, str(PPTX_GOLD_DIR))
 sys.path.insert(0, str(MSG_GOLD_DIR))
 sys.path.insert(0, str(DOCX_GOLD_DIR))
+sys.path.insert(0, str(PDF_GOLD_DIR))
 
 from gold_set_score import (  # noqa: E402
     docx_items,
     msg_items,
+    pdf_items,
     pptx_items,
     score_docx_case,
     score_items,
     score_msg_case,
+    score_pdf_case,
     score_pptx_case,
     score_xlsx_formula_case,
 )
@@ -40,6 +44,7 @@ from build_workbook import build_workbook  # noqa: E402
 from build_deck import build_deck  # noqa: E402
 from build_message import build_message  # noqa: E402
 from build_document import build_document  # noqa: E402
+from build_pdf import build_pdf  # noqa: E402
 
 
 def item(sheet: str, cell: str, value: str | None) -> dict:
@@ -337,6 +342,65 @@ class DocxGoldCaseTest(unittest.TestCase):
         result = json.loads(completed.stdout)
         self.assertEqual(result["matched"], 15)
         self.assertNotIn(str(document.parent), completed.stdout)
+
+
+class PdfGoldCaseTest(unittest.TestCase):
+    def test_synthetic_case_scores_glyph_id_loss(self) -> None:
+        gold = json.loads((PDF_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            pdf = build_pdf(Path(tmp) / "case.pdf")
+            result = score_pdf_case(gold, pdf)
+        # Seven lines over two pages. The lane joins TJ pieces, reads -300 as a
+        # word space and -20 as kerning, decodes WinAnsi and a ToUnicode CMap,
+        # and reads the FlateDecode page, so every value it states is correct.
+        # Page 2 line 2 is drawn in a composite font with no ToUnicode CMap: its
+        # codes are glyph ids, so the lane abstains where a reader reads
+        # "Signed off": recall 6/7.
+        self.assertEqual(result["expected_count"], 7)
+        self.assertEqual(result["matched"], 6)
+        self.assertEqual(result["precision"], 1.0)
+        self.assertEqual(result["recall"], 6 / 7)
+        self.assertEqual(result["abstained"], [["2", "2"]])
+        self.assertEqual(result["wrong_value"], [])
+        self.assertEqual(result["extra"], [])
+        self.assertEqual(result["missing"], [])
+        self.assertEqual(result["case_id"], "pdf-text-synthetic-01")
+        self.assertEqual(len(result["pdf_sha256"]), 64)
+
+    def test_lane_mismatch_is_refused(self) -> None:
+        gold = json.loads((DOCX_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmp:
+            pdf = build_pdf(Path(tmp) / "case.pdf")
+            with self.assertRaises(ValueError):
+                score_pdf_case(gold, pdf)
+
+    def test_items_key_lines_by_page_and_line(self) -> None:
+        capture = {"pages": [
+            {"number": 1, "status": "read", "lines": [{"number": 1, "text": "A"}, {"number": 2, "text": None}]},
+            {"number": 2, "status": "not established", "lines": []},
+        ]}
+        self.assertEqual(pdf_items(capture), [
+            {"page": "1", "line": "1", "value": "A"},
+            {"page": "1", "line": "2", "value": None},
+        ])
+
+    def test_pdf_build_is_byte_reproducible(self) -> None:
+        with TemporaryDirectory() as tmp:
+            first = build_pdf(Path(tmp) / "a.pdf").read_bytes()
+            second = build_pdf(Path(tmp) / "b.pdf").read_bytes()
+        self.assertEqual(first, second)
+
+    def test_cli_scores_a_pdf(self) -> None:
+        with TemporaryDirectory() as tmp:
+            pdf = build_pdf(Path(tmp) / "case.pdf")
+            completed = subprocess.run(
+                [sys.executable, str(RESOURCES / "gold_set_score.py"),
+                 "--gold", str(PDF_GOLD_DIR / "expected.json"), "--pdf", str(pdf)],
+                check=True, capture_output=True, text=True,
+            )
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["matched"], 6)
+        self.assertNotIn(str(pdf.parent), completed.stdout)
 
 
 if __name__ == "__main__":
