@@ -222,6 +222,15 @@ metadata:
   evidence is a cleared real-document gold case per lane.
   `python3 -m unittest tests.test_lane_maturity` pins that no lane is rated
   above its evidence.
+- The regression corpus is `gold/regression-baseline.json`: the matched,
+  wrong, extra and missing counts each lane gave on each gold case.
+  `resources/gold_regression.py` re-scores every gold case and exits 1 when a
+  case lost a value, gained a wrong or extra value, was removed, was added
+  without a baseline row, or had its `expected.json` edited. An improvement
+  passes and asks for `--update`; changed source bytes alone are reported, not
+  failed, because byte-identical builds across Python versions and platforms
+  are not established. `python3 -m unittest tests.test_gold_regression` pins
+  the baseline to the scorer results.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a
   convention sidecar before numeric engineering data is considered usable.

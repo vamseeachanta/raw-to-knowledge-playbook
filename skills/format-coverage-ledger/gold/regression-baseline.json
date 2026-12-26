@@ -1,0 +1,66 @@
+{
+  "corpus": "gold-set regression baseline, issue #33",
+  "compare_with": "skills/format-coverage-ledger/resources/gold_regression.py",
+  "cases": [
+    {
+      "lane": "docx-text-tables",
+      "case_id": "docx-text-table-synthetic-01",
+      "expected_json_sha256": "275cdbe86a6e310159e6b8bae5757c2cd721b13edb1e95cc8aa6c9b44c705ab6",
+      "case_file_sha256": "d5759d2dcf61cc45e8fe833fe05e38539c3711c1cf4116dbce1f2061e3d9d8dd",
+      "matched": 15,
+      "expected": 16,
+      "stated": 15,
+      "abstained": 1,
+      "wrong_value": 0,
+      "missing": 0
+    },
+    {
+      "lane": "msg-attachment-harvest",
+      "case_id": "msg-attachment-synthetic-01",
+      "expected_json_sha256": "4118919b2a7dbb560b61e18b2990dc529fa6e04d955f7fd3eb5f236c7179b1ee",
+      "case_file_sha256": "860c2e3a1047573faf12b99d51cfbea74939953c65c2222de9a188d54c81af6e",
+      "matched": 26,
+      "expected": 26,
+      "stated": 26,
+      "abstained": 2,
+      "wrong_value": 0,
+      "missing": 0
+    },
+    {
+      "lane": "pdf-text-layer",
+      "case_id": "pdf-text-synthetic-01",
+      "expected_json_sha256": "f4456c52cc02c7963617a02cfc09b2c56c90fb3d948109c659356fd49d8baf7d",
+      "case_file_sha256": "10405554a03a6092a5cde363970826f726159654eb61add037069418f9fe13c0",
+      "matched": 6,
+      "expected": 7,
+      "stated": 6,
+      "abstained": 1,
+      "wrong_value": 0,
+      "missing": 0
+    },
+    {
+      "lane": "pptx-diagram-chart-notes",
+      "case_id": "pptx-diagram-synthetic-01",
+      "expected_json_sha256": "c6c38ae2082bbf7b0e58a1bd6906a48ecd497c593db4b2bf332590b1e9bd1978",
+      "case_file_sha256": "37c214df30b30dae4d6d9fab5b9e3366e3b73bfd0f1cdb1e710bf28b118a27fc",
+      "matched": 6,
+      "expected": 7,
+      "stated": 6,
+      "abstained": 1,
+      "wrong_value": 0,
+      "missing": 0
+    },
+    {
+      "lane": "xlsx-formula-chart",
+      "case_id": "xlsx-formula-synthetic-01",
+      "expected_json_sha256": "d3fe46267bc27e870a9c475e0c1e99a71de73a114141b249a8249d522a0c67a0",
+      "case_file_sha256": "e2c3d344d8ac4dd932df2d4e7538055c2ff5de60d40bd40ff16d1f087ae1b6dc",
+      "matched": 5,
+      "expected": 7,
+      "stated": 5,
+      "abstained": 2,
+      "wrong_value": 0,
+      "missing": 0
+    }
+  ]
+}
