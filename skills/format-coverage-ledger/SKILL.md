@@ -44,7 +44,13 @@ metadata:
 1. **Route to the deterministic lane** (one extractor, format-dispatched):
    - **docx → txt** (python-docx): paragraphs + tables.
    - **xlsx → csv per sheet** (openpyxl), `data_only=True` so cells hold the
-     **computed values** — note this means **formulas are not captured**.
+     **computed values** — note this means **formulas are not captured**; add the
+     formula and chart layer with
+     `resources/xlsx_formula_capture.py <workbook> [--corpus-root $CORPUS_ROOT]`
+     (standard library only, reads the OOXML parts): per-cell formulas with
+     shared-formula masters distinguished from followers, defined names, and the
+     name/category/value cell references behind every chart series. Follower
+     cells report `not established` rather than a translated formula.
    - **csv/delimited → probed table** with
      `resources/csv_dialect_probe.py`: delimiter, row widths, ragged rows,
      numeric-column hints, content digest, and convention-sidecar validation.
@@ -58,7 +64,7 @@ metadata:
 
    | Format | Captured (text/CSV lane) | KNOWN loss of this lane (record it) |
    |---|---|---|
-   | xlsx | computed cell values (`data_only`) | **formulas, named ranges, charts/plots** |
+   | xlsx | computed cell values (`data_only`); formulas, defined names and chart-series cell references under `resources/xlsx_formula_capture.py` | **cell formatting, embedded images and drawings, pivot caches, VBA, external links**; a shared-formula follower's own text (`not established`) |
    | csv/delimited | parsed rows, delimiter, field counts, content digest | **units, sign conventions, coordinate frames, producer quirks unless sidecar is present** |
    | pptx | slide-shape text + tables | **diagrams, plots, drawn figures, speaker notes** (often the engineering content) |
    | msg | message thread text | **attachments** (dropped) |
@@ -74,7 +80,11 @@ metadata:
 
    Two richer lanes are now **validated** (pilot campaign, independently
    verified): **xlsx formulas** — a second `data_only=False` load emits a
-   per-sheet formulas CSV only where formulas exist; and **msg attachments** —
+   per-sheet formulas CSV only where formulas exist, and
+   `resources/xlsx_formula_capture.py` does the same with no third-party reader
+   and adds the chart-series references, so the plotted ranges are recorded too
+   (`tests/test_xlsx_formula_capture.py` pins both against synthetic OOXML
+   fixtures); and **msg attachments** —
    inventory-then-recurse per GP-40: every attachment recorded
    (name + sha256 + size) in the parent extract, format-lane attachments
    recursed through the same extractors as `<parent>__att-<slug>.*`, images
@@ -113,6 +123,10 @@ metadata:
 - ACE wave ledgers include method issue, skill group, expected useful ingestion
   range, `% ingested success`, difficulty rank, review status, and
   implementation readiness.
+- The xlsx formula and chart capture is checked by
+  `python3 -m unittest tests.test_xlsx_formula_capture`: every reported value is
+  read from a package part, and the result carries the file sha256, the
+  corpus-relative path when a root is given, and the lane's remaining known loss.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a
   convention sidecar before numeric engineering data is considered usable.
@@ -126,6 +140,7 @@ metadata:
 |---|---|
 | Coverage ledger is mandatory | A faithful text extract silently hid that xlsx formulas / pptx diagrams / msg attachments were never captured |
 | xlsx data_only loses formulas | Computed values ≠ the calculation; the formula layer is usually why the file exists |
+| Chart series are a reference, not a picture | The `<c:ser>` cell references say which ranges were plotted; capturing them keeps the plotted claim traceable to cells without reading the image |
 | pptx loses diagrams/plots | The engineering content is often the drawn figure, not the slide text |
 | Corpus root via env var | No host mount path is ever committed; the corpus is relocatable and private |
 | Partial ≠ done | A page whose lost layer holds the value goes to the richer-lane backlog, not the trusted set |
