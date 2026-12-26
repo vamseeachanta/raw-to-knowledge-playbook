@@ -17,9 +17,18 @@ inferred: every reported value is read from a part.
   to its part through ``xl/_rels/workbook.xml.rels`` by relationship id.
 - Formulas: worksheet ``<c><f>`` elements. A shared formula (``t="shared"``)
   states its text once on the master cell (the one carrying ``ref``); follower
-  cells hold ``si`` only. Followers are reported with ``formula: None``,
-  ``note: "not established"`` and the master cell, because the per-cell text of
-  a follower is a translation of the master that this lane does not perform.
+  cells hold ``si`` only (ECMA-376 Part 1, ``f`` element, shared formulas). A
+  follower's text is the master's text with every relative row and column part
+  of its A1 references moved by the follower's offset from the master; ``$``
+  parts stay. ``translate_shared_formula`` does this and refuses (``None``) any
+  formula it does not fully read: whole-row or whole-column references,
+  structured or external references (``[``), a reference shape not in upper
+  case, an unterminated string, or a result outside the grid (row 1 to
+  1048576, column A to XFD). A follower is reported with the translated text and
+  ``note: "translated from the shared master"``; when the translation is
+  refused, the master is not seen first, or the follower lies outside the
+  master's ``ref`` range, it is reported with ``formula: None`` and ``note:
+  "not established"``.
 - Defined names: ``xl/workbook.xml`` ``<definedName>``, each with its scope.
   ``localSheetId`` is an index into the sheet order, so a sheet-local name is
   reported with that sheet's name; two names of the same spelling in different
@@ -57,13 +66,14 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-__all__ = ["capture_xlsx", "CAPTURED", "KNOWN_LOSS", "LANE"]
+__all__ = ["capture_xlsx", "translate_shared_formula", "CAPTURED", "KNOWN_LOSS", "LANE"]
 
 LANE = "xlsx-formula-chart"
 
 CAPTURED = (
     "formulas",
     "shared-formula masters",
+    "shared-formula followers translated from their master",
     "defined names with their scope",
     "chart series references",
     "scatter and bubble coordinate references",
@@ -80,6 +90,7 @@ KNOWN_LOSS = (
     "conditional formatting",
     "data validation",
     "computed cell values (held by the text/CSV lane)",
+    "shared-formula followers whose master uses a construct the translator refuses (not established)",
 )
 
 WORKBOOK_PART = "xl/workbook.xml"
@@ -160,8 +171,119 @@ def _capture_sheet(
     return {"name": name, "part": part, "formulas": formulas, "formula_count": len(formulas)}
 
 
+MAX_ROW = 1_048_576
+MAX_COLUMN = 16_384  # XFD
+_CELL = re.compile(r"(\$?)([A-Za-z]{1,3})(\$?)(\d+)")
+_WORD = re.compile(r"[A-Za-z0-9_.\\]")
+
+
+def _column_number(letters: str) -> int:
+    number = 0
+    for letter in letters:
+        number = number * 26 + ord(letter) - 64
+    return number
+
+
+def _column_letters(number: int) -> str:
+    letters = ""
+    while number:
+        number, remainder = divmod(number - 1, 26)
+        letters = chr(65 + remainder) + letters
+    return letters
+
+
+def _cell_position(reference: str) -> tuple[int, int] | None:
+    match = re.fullmatch(r"([A-Z]{1,3})(\d+)", reference)
+    return (int(match.group(2)), _column_number(match.group(1))) if match else None
+
+
+def translate_shared_formula(formula: str, row_offset: int, column_offset: int) -> str | None:
+    """Master formula text moved by an offset, or ``None`` when not fully read."""
+    out: list[str] = []
+    i = 0
+    n = len(formula)
+    while i < n:
+        char = formula[i]
+        if char == '"':  # string literal, "" is an escaped quote
+            j = i + 1
+            while True:
+                j = formula.find('"', j)
+                if j < 0:
+                    return None
+                if j + 1 < n and formula[j + 1] == '"':
+                    j += 2
+                    continue
+                break
+            out.append(formula[i:j + 1])
+            i = j + 1
+            continue
+        if char == "'":  # quoted sheet name, '' is an escaped quote
+            j = i + 1
+            while True:
+                j = formula.find("'", j)
+                if j < 0:
+                    return None
+                if j + 1 < n and formula[j + 1] == "'":
+                    j += 2
+                    continue
+                break
+            if j + 1 >= n or formula[j + 1] != "!":
+                return None
+            out.append(formula[i:j + 2])
+            i = j + 2
+            continue
+        if char in "[{":  # structured, external or array-constant syntax
+            return None
+        preceded = i > 0 and _WORD.match(formula[i - 1]) is not None
+        if not preceded and (char == "$" or char.isalnum()):
+            if re.match(r"\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}(?![A-Za-z0-9_(!])", formula[i:]) or \
+               re.match(r"\$?\d+:\$?\d+(?![A-Za-z0-9_.(])", formula[i:]):
+                return None  # whole-column or whole-row reference
+            match = _CELL.match(formula, i)
+            if match and (match.end() >= n or (not _WORD.match(formula[match.end()])
+                                               and formula[match.end()] not in "(!")):
+                absolute_column, letters, absolute_row, digits = match.groups()
+                if letters != letters.upper():
+                    return None
+                column = _column_number(letters)
+                row = int(digits)
+                if column > MAX_COLUMN or row > MAX_ROW:
+                    return None
+                if not absolute_column:
+                    column += column_offset
+                if not absolute_row:
+                    row += row_offset
+                if not (1 <= row <= MAX_ROW and 1 <= column <= MAX_COLUMN):
+                    return None
+                out.append(f"{absolute_column}{_column_letters(column)}{absolute_row}{row}")
+                i = match.end()
+                continue
+        # any other token: copy a whole word at once so its tail is not read as a reference
+        if _WORD.match(char):
+            j = i
+            while j < n and _WORD.match(formula[j]):
+                j += 1
+            out.append(formula[i:j])
+            i = j
+            continue
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
+def _in_range(reference: str, cell_range: str | None) -> bool:
+    position = _cell_position(reference)
+    if position is None or not cell_range:
+        return False
+    corners = [_cell_position(part) for part in cell_range.split(":")]
+    if any(corner is None for corner in corners) or len(corners) not in (1, 2):
+        return False
+    first, last = corners[0], corners[-1]
+    return first[0] <= position[0] <= last[0] and first[1] <= position[1] <= last[1]
+
+
 def _capture_formulas(worksheet: ElementTree.Element) -> list[dict[str, Any]]:
-    masters: dict[str, str] = {}
+    masters: dict[str, tuple[str, str, str | None]] = {}
     entries: list[dict[str, Any]] = []
     for cell in worksheet.iterfind(f"{MAIN_NS}sheetData/{MAIN_NS}row/{MAIN_NS}c"):
         formula = cell.find(f"{MAIN_NS}f")
@@ -175,7 +297,7 @@ def _capture_formulas(worksheet: ElementTree.Element) -> list[dict[str, Any]]:
             entries.append({"cell": reference, "formula": text, "kind": kind})
             continue
         if formula.get("ref") is not None and shared_index is not None:
-            masters[shared_index] = reference
+            masters[shared_index] = (reference, text, formula.get("ref"))
             entries.append({
                 "cell": reference,
                 "formula": text,
@@ -184,13 +306,19 @@ def _capture_formulas(worksheet: ElementTree.Element) -> list[dict[str, Any]]:
                 "shared_range": formula.get("ref"),
             })
             continue
+        master = masters.get(shared_index or "")
+        translated = None
+        if master is not None and _in_range(reference, master[2]):
+            here, there = _cell_position(reference), _cell_position(master[0])
+            if here is not None and there is not None:
+                translated = translate_shared_formula(master[1], here[0] - there[0], here[1] - there[1])
         entries.append({
             "cell": reference,
-            "formula": None,
+            "formula": translated,
             "kind": "shared_follower",
             "shared_index": shared_index,
-            "shared_master_cell": masters.get(shared_index or ""),
-            "note": "not established",
+            "shared_master_cell": master[0] if master else None,
+            "note": "translated from the shared master" if translated is not None else "not established",
         })
     return entries
 

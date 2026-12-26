@@ -23,7 +23,7 @@ from lane_maturity import LANES, assess_lane, assess_all, rate  # noqa: E402
 
 # lane: (matched, expected) on its synthetic gold case, as pinned by the scorer tests.
 PINNED = {
-    "xlsx-formula-chart": (5, 7),
+    "xlsx-formula-chart": (7, 7),
     "pptx-diagram-chart-notes": (6, 7),
     "msg-attachment-harvest": (26, 26),
     "docx-text-tables": (16, 16),

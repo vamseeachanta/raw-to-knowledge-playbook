@@ -61,7 +61,8 @@ metadata:
      their scope (a sheet-local name keeps its sheet), and the cell references
      behind every chart series: name/category/value, and the `xVal`/`yVal`/
      `bubbleSize` coordinates of scatter and bubble series. Follower cells report
-     `not established` rather than a translated formula.
+     the master's formula moved by their offset, `$` parts kept; a master the
+     translator does not fully read reports `not established`.
    - **csv/delimited → probed table** with
      `resources/csv_dialect_probe.py`: delimiter, row widths, ragged rows,
      numeric-column hints, content digest, and convention-sidecar validation.
@@ -97,7 +98,7 @@ metadata:
 
    | Format | Captured (text/CSV lane) | KNOWN loss of this lane (record it) |
    |---|---|---|
-   | xlsx | computed cell values (`data_only`); formulas, defined names and chart-series cell references under `resources/xlsx_formula_capture.py` | **cell formatting, embedded images and drawings, pivot caches, VBA, external links**; a shared-formula follower's own text (`not established`) |
+   | xlsx | computed cell values (`data_only`); formulas, defined names and chart-series cell references under `resources/xlsx_formula_capture.py` | **cell formatting, embedded images and drawings, pivot caches, VBA, external links**; a shared-formula follower whose master uses whole-row or whole-column, structured or external references (`not established`) |
    | csv/delimited | parsed rows, delimiter, field counts, content digest | **units, sign conventions, coordinate frames, producer quirks unless sidecar is present** |
    | pptx | slide-shape text + tables; shapes, connector glue, groups, SmartArt nodes and links, chart references and cached values, picture inventory and speaker notes under `resources/pptx_diagram_capture.py` | **picture contents (no vision pass), freeform path coordinates, SmartArt layout, embedded OLE objects and chart workbooks, equations, ink, media, animation**; an unglued connector end (`not established`) |
    | msg | message thread text; attachment inventory and payloads under `resources/msg_attachment_harvest.py` | **attachment contents until each is recursed through its lane**; message body formatting (RTF/HTML), recipients and headers, by-reference attachment data, OLE storage attachments, S/MIME part contents |
@@ -173,8 +174,9 @@ metadata:
   established. The first gold case, `gold/xlsx-formula-synthetic-01/`, is a
   synthetic workbook built byte-for-byte by `build_workbook.py` with seven
   formulas written by hand in `expected.json`. The xlsx formula lane scores
-  precision 1.000 and recall 0.714 (5 of 7) on it: the two shared-formula
-  followers are the measured loss. `python3 -m unittest tests.test_gold_set_score`
+  precision 1.000 and recall 1.000 (7 of 7) on it. The two shared-formula
+  followers are translated from their master; before that the lane abstained
+  on them and scored 5 of 7. `python3 -m unittest tests.test_gold_set_score`
   pins the scorer and that result. The second gold case,
   `gold/pptx-diagram-synthetic-01/`, is a synthetic two-slide deck built
   byte-for-byte by `build_deck.py`, scored with `--pptx <deck>`: two connectors,

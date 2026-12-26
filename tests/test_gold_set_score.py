@@ -106,19 +106,19 @@ class ScoreItemsTest(unittest.TestCase):
 
 
 class XlsxFormulaGoldCaseTest(unittest.TestCase):
-    def test_synthetic_case_scores_follower_loss(self) -> None:
+    def test_synthetic_case_scores_follower_translation(self) -> None:
         gold = json.loads((GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
         with TemporaryDirectory() as tmp:
             workbook = build_workbook(Path(tmp) / "case.xlsx")
             result = score_xlsx_formula_case(gold, workbook)
-        # Seven formulas are expected; the two shared-formula followers are
-        # reported by the lane as not established, so recall is 5/7 and every
-        # value the lane does state is correct.
+        # Seven formulas are expected. The two shared-formula followers C4 and
+        # C5 are translated from the master B3/1000 one and two rows down, as
+        # the hand-written expectation is, so recall is 7/7.
         self.assertEqual(result["expected_count"], 7)
-        self.assertEqual(result["matched"], 5)
+        self.assertEqual(result["matched"], 7)
         self.assertEqual(result["precision"], 1.0)
-        self.assertAlmostEqual(result["recall"], 5 / 7)
-        self.assertEqual(result["abstained"], [["Loads", "C4"], ["Loads", "C5"]])
+        self.assertAlmostEqual(result["recall"], 1.0)
+        self.assertEqual(result["abstained"], [])
         self.assertEqual(result["wrong_value"], [])
         self.assertEqual(result["case_id"], "xlsx-formula-synthetic-01")
         self.assertEqual(len(result["workbook_sha256"]), 64)
@@ -148,7 +148,7 @@ class XlsxFormulaGoldCaseTest(unittest.TestCase):
                  "--gold", str(GOLD_DIR / "expected.json"), "--xlsx", str(workbook)],
                 capture_output=True, text=True, check=True)
         result = json.loads(completed.stdout)
-        self.assertEqual(result["matched"], 5)
+        self.assertEqual(result["matched"], 7)
         self.assertNotIn(tmp, completed.stdout)
 
 
