@@ -110,3 +110,43 @@ class LaneMaturityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SecondGoldCaseTest(unittest.TestCase):
+    """Two gold cases of one lane must each be built by the builder in their own folder."""
+
+    def test_each_case_is_built_by_its_own_builder(self) -> None:
+        import hashlib
+        import shutil
+        import tempfile
+
+        spec = next(s for s in LANES if s.lane == "pdf-text-layer")
+        source = RESOURCES.parent / "gold" / "pdf-text-synthetic-01"
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second = Path(tmp) / "pdf-a", Path(tmp) / "pdf-b"
+            shutil.copytree(source, first)
+            shutil.copytree(source, second)
+            # The second builder appends a PDF comment after the file, so its bytes differ.
+            builder = second / f"{spec.builder_module}.py"
+            builder.write_text(builder.read_text(encoding="utf-8") + (
+                "\n\n_first_build = build_pdf\n\n\n"
+                "def build_pdf(out):\n"
+                "    path = _first_build(out)\n"
+                "    Path(path).write_bytes(Path(path).read_bytes() + b'% second case\\n')\n"
+                "    return path\n"), encoding="utf-8")
+            gold = json.loads((second / "expected.json").read_text(encoding="utf-8"))
+            gold["case_id"] = "pdf-text-synthetic-02"
+            (second / "expected.json").write_text(json.dumps(gold), encoding="utf-8")
+            # Expected bytes of the second case: the first builder's file plus the comment.
+            direct = Path(tmp) / "direct.pdf"
+            subprocess.run([sys.executable, str(first / f"{spec.builder_module}.py"), str(direct)],
+                           check=True, capture_output=True)
+            second_sha = hashlib.sha256(direct.read_bytes() + b"% second case\n").hexdigest()
+
+            row = assess_lane(spec, gold_dirs=[first, second])
+
+        cases = {case["case_id"]: case for case in row["cases"]}
+        self.assertEqual(set(cases), {"pdf-text-synthetic-01", "pdf-text-synthetic-02"})
+        self.assertNotEqual(cases["pdf-text-synthetic-01"]["case_file_sha256"],
+                            cases["pdf-text-synthetic-02"]["case_file_sha256"])
+        self.assertEqual(cases["pdf-text-synthetic-02"]["case_file_sha256"], second_sha)
