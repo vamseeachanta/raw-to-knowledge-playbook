@@ -172,9 +172,10 @@ metadata:
   method, routing, size and sha256 of six attachments (one inside an embedded
   message), 26 values written by hand in `expected.json` with digests from
   `sha256sum`. The msg attachment-harvest lane scores precision 1.000 and recall
-  0.962 (25 of 26) on it: an attachment with no file extension and MIME type
-  `application/pdf` is routed `not established`, because the lane routes by
-  extension only; that is the measured loss. Gold cases for the docx and pdf
+  1.000 (26 of 26) on it. The attachment with no file extension and MIME type
+  `application/pdf` is routed to the pdf lane by its MIME type, and the record
+  states `route_basis: mime type`. Before that fallback the lane routed by
+  extension only and scored 25 of 26. Gold cases for the docx and pdf
   lanes, and cases drawn from cleared real documents, are not yet built.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a

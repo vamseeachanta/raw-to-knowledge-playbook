@@ -243,6 +243,7 @@ class MsgAttachmentHarvestTest(unittest.TestCase):
         embedded = self.result["attachments"][2]
         self.assertEqual(embedded["method"], "embedded-message")
         self.assertEqual(embedded["next_lane"], "msg")
+        self.assertEqual(embedded["route_basis"], "embedded message")
         self.assertIsNone(embedded["sha256"])
         nested = embedded["attachments"]
         self.assertEqual(len(nested), 1)
@@ -256,6 +257,11 @@ class MsgAttachmentHarvestTest(unittest.TestCase):
         self.assertIsNone(linked["sha256"])
         self.assertIsNone(linked["size"])
         self.assertEqual(linked["note"], "not established: data is not stored in the message")
+
+    def test_extension_routes_and_states_its_basis(self) -> None:
+        workbook = self.result["attachments"][0]
+        self.assertEqual(workbook["route_basis"], "extension")
+        self.assertEqual(self.result["attachments"][3]["route_basis"], "extension")
 
     def test_short_name_used_when_no_long_name(self) -> None:
         self.assertEqual(self.result["attachments"][4]["name"], "README.TXT")
@@ -329,3 +335,45 @@ class MsgAttachmentHarvestTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MimeRoutingTest(unittest.TestCase):
+    """An attachment with no known extension is routed by its MIME type (0x370E)."""
+
+    def harvest(self, *items: dict) -> list[dict]:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mime.msg"
+            path.write_bytes(build_cfb(message(list(items))))
+            return harvest_msg(path)["attachments"]
+
+    def test_extensionless_pdf_goes_to_the_pdf_lane(self) -> None:
+        (scan,) = self.harvest(attachment(1, data=NOTES_BYTES, long_name="scan",
+                                          mime="application/pdf"))
+        self.assertEqual(scan["next_lane"], "pdf")
+        self.assertEqual(scan["action"], "recurse")
+        self.assertEqual(scan["route_basis"], "mime type")
+
+    def test_mime_parameters_and_case_are_ignored(self) -> None:
+        (sheet, image) = self.harvest(
+            attachment(1, data=b"x", long_name="export",
+                       mime="Application/VND.openxmlformats-officedocument.spreadsheetml.sheet; name=export"),
+            attachment(1, data=b"y", long_name="photo", mime="image/heic"))
+        self.assertEqual(sheet["next_lane"], "xlsx")
+        self.assertEqual(image["next_lane"], "image")
+        self.assertEqual(image["action"], "inventory-only")
+        self.assertEqual(image["route_basis"], "mime type")
+
+    def test_known_extension_wins_over_a_different_mime_type(self) -> None:
+        (item,) = self.harvest(attachment(1, data=b"z", long_name="rates.xlsx",
+                                          mime="application/octet-stream"))
+        self.assertEqual(item["next_lane"], "xlsx")
+        self.assertEqual(item["route_basis"], "extension")
+
+    def test_unknown_or_generic_mime_type_stays_not_established(self) -> None:
+        (blob, bare) = self.harvest(
+            attachment(1, data=b"a", long_name="blob", mime="application/octet-stream"),
+            attachment(1, data=b"b", long_name="bare"))
+        for item in (blob, bare):
+            self.assertEqual(item["next_lane"], "not established")
+            self.assertEqual(item["action"], "not established")
+            self.assertIsNone(item["route_basis"])
