@@ -434,6 +434,7 @@ jobs:
           uv run python -m unittest tests.test_gold_set_score
           uv run python -m unittest tests.test_lane_maturity
           uv run python -m unittest tests.test_gold_regression
+          uv run python -m unittest tests.test_confidence_narrative
 
       - name: Runnable example — Office census finds what a text extract misses
         working-directory: examples/office-census
