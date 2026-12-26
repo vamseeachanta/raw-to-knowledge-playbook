@@ -36,8 +36,13 @@ every reported value is read from a stream.
   this lane in turn. Other methods (by reference, OLE storage, web reference)
   report ``sha256: null`` with a note, never a guessed value.
 - Routing: ``next_lane`` comes from the attachment's file extension (an
-  embedded message is ``msg``); a format lane is ``action: recurse``, an image is
-  ``action: inventory-only``, anything else is ``not established``.
+  embedded message is ``msg``); when the name has no known extension it comes
+  from the attachment's MIME type (``PidTagAttachMimeTag``, 0x370E; parameters
+  and case ignored, ``image/*`` is an image). A known extension wins over a
+  different MIME type. ``route_basis`` states which one routed the attachment.
+  A format lane is ``action: recurse``, an image is ``action: inventory-only``,
+  anything else (``application/octet-stream`` included) is ``not established``
+  with ``route_basis: null``.
   ``PidTagAttachContentId`` (0x3712) marks an inline image.
 - ``derived_name`` follows the ledger convention ``<parent>__att-<NN>-<name>``;
   nested attachments chain the prefix. The name is reduced to its last path
@@ -131,6 +136,20 @@ FORMAT_LANES = {
     ".csv": "csv", ".txt": "txt",
     ".zip": "zip", ".kmz": "zip", ".kml": "kml",
 }
+# IANA media types of the format lanes, used only when the name has no known extension.
+FORMAT_MIME_TYPES = {
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.ms-excel.sheet.macroenabled.12": "xlsx",
+    "application/vnd.ms-excel": "xls",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/msword": "doc",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    "application/vnd.ms-powerpoint": "ppt",
+    "application/pdf": "pdf", "application/vnd.ms-outlook": "msg",
+    "text/csv": "csv", "text/plain": "txt",
+    "application/zip": "zip", "application/vnd.google-earth.kmz": "zip",
+    "application/vnd.google-earth.kml+xml": "kml",
+}
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".emf", ".wmf"}
 SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -200,7 +219,7 @@ def _attachment(container: _CompoundFile, storage: int, prefix: str,
         "extracted": False,
     }
     if EMBEDDED_STORAGE in children:
-        record.update(next_lane="msg", action="recurse")
+        record.update(next_lane="msg", action="recurse", route_basis="embedded message")
         record["derived_name"] = f"{prefix}-{_safe(name or 'message')}.msg"
         if depth + 1 > MAX_DEPTH:
             record["note"] = f"not established: embedded deeper than {MAX_DEPTH} levels"
@@ -208,8 +227,8 @@ def _attachment(container: _CompoundFile, storage: int, prefix: str,
         else:
             record["attachments"] = _attachments(container, children[EMBEDDED_STORAGE], prefix, out, depth + 1)
         return record
-    lane, action = _route(name)
-    record.update(next_lane=lane, action=action)
+    lane, action, basis = _route(name, record.get("mime_type"))
+    record.update(next_lane=lane, action=action, route_basis=basis)
     record["derived_name"] = f"{prefix}-{_safe(name or 'attachment')}"
     if DATA_STREAM not in children:
         record["note"] = "not established: data is not stored in the message"
@@ -223,13 +242,18 @@ def _attachment(container: _CompoundFile, storage: int, prefix: str,
     return record
 
 
-def _route(name: str | None) -> tuple[str, str]:
+def _route(name: str | None, mime_type: str | None = None) -> tuple[str, str, str | None]:
     extension = Path(name).suffix.lower() if name else ""
     if extension in IMAGE_EXTENSIONS:
-        return "image", "inventory-only"
+        return "image", "inventory-only", "extension"
     if extension in FORMAT_LANES:
-        return FORMAT_LANES[extension], "recurse"
-    return "not established", "not established"
+        return FORMAT_LANES[extension], "recurse", "extension"
+    media = (mime_type or "").split(";", 1)[0].strip().lower()
+    if media.startswith("image/") and len(media) > len("image/"):
+        return "image", "inventory-only", "mime type"
+    if media in FORMAT_MIME_TYPES:
+        return FORMAT_MIME_TYPES[media], "recurse", "mime type"
+    return "not established", "not established", None
 
 
 def _safe(name: str) -> str:

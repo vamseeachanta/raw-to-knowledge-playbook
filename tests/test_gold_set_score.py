@@ -202,23 +202,23 @@ class PptxGoldCaseTest(unittest.TestCase):
 
 
 class MsgGoldCaseTest(unittest.TestCase):
-    def test_synthetic_case_scores_extensionless_routing_loss(self) -> None:
+    def test_synthetic_case_routes_extensionless_attachment_by_mime_type(self) -> None:
         gold = json.loads((MSG_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
         with TemporaryDirectory() as tmp:
             message = build_message(Path(tmp) / "case.msg")
             result = score_msg_case(gold, message)
         # Twenty-six items are expected over six attachments, one of them inside
-        # the embedded message. The attachment named "scan" has no extension; a
-        # reader routes it to the pdf lane by its MIME type, the lane routes by
-        # extension only and reports not established, so recall is 25/26 and
-        # every value the lane does state is correct. The by-reference
-        # attachment's size and digest are not in the message; the lane abstains
-        # on them and the gold case holds no value for them.
+        # the embedded message. The attachment named "scan" has no extension; the
+        # lane routes it to the pdf lane by its MIME type (application/pdf), as a
+        # reader does, so recall is 26/26 and every value the lane states is
+        # correct. The by-reference attachment's size and digest are not in the
+        # message; the lane abstains on them and the gold case holds no value
+        # for them.
         self.assertEqual(result["expected_count"], 26)
-        self.assertEqual(result["matched"], 25)
+        self.assertEqual(result["matched"], 26)
         self.assertEqual(result["precision"], 1.0)
-        self.assertAlmostEqual(result["recall"], 25 / 26)
-        self.assertEqual(result["abstained"], [["4", "size"], ["4", "sha256"], ["5", "next_lane"]])
+        self.assertEqual(result["recall"], 1.0)
+        self.assertEqual(result["abstained"], [["4", "size"], ["4", "sha256"]])
         self.assertEqual(result["wrong_value"], [])
         self.assertEqual(result["extra"], [])
         self.assertEqual(result["missing"], [])
@@ -268,7 +268,7 @@ class MsgGoldCaseTest(unittest.TestCase):
                  "--gold", str(MSG_GOLD_DIR / "expected.json"), "--msg", str(message)],
                 capture_output=True, text=True, check=True)
         result = json.loads(completed.stdout)
-        self.assertEqual(result["matched"], 25)
+        self.assertEqual(result["matched"], 26)
         self.assertNotIn(tmp, completed.stdout)
 
 
