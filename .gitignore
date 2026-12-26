@@ -1,3 +1,7 @@
 
 # MkDocs build output (regenerated in CI)
 site/
+
+# Python byte cache (regenerated on every run)
+__pycache__/
+*.pyc
