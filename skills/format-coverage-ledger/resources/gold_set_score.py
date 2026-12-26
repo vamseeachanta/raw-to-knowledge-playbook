@@ -25,11 +25,18 @@ no normalisation). For a gold case with ``E`` expected items and a lane output:
 ``recall = matched / E``. A zero denominator gives ``None`` with a note, never 0
 or 1. Duplicate keys, and values that are neither text nor ``None``, are refused.
 
+The pptx diagram, chart and notes lane keys an item by slide number, kind and
+key, with text values: a connector (key: its name) is ``start -> end`` by the
+names of the shapes its ends are glued to, or ``None`` when either end is not
+glued; a chart point (key: ``chart/series/category``) is the cached value as
+published; a notes paragraph (key: its number from 1) is its text, runs joined.
+
 Usage
 -----
 ``python3 gold_set_score.py --gold expected.json --xlsx workbook.xlsx`` runs the
-xlsx formula lane on the workbook and prints the score as JSON. Standard library
-only. The output names the workbook by sha256, never by host path.
+xlsx formula lane on the workbook, and ``--pptx deck.pptx`` runs the pptx lane
+on a deck; either prints the score as JSON. Standard library only. The output
+names the source file by sha256, never by host path.
 """
 from __future__ import annotations
 
@@ -39,9 +46,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__all__ = ["score_items", "score_xlsx_formula_case", "xlsx_formula_items"]
+__all__ = ["pptx_items", "score_items", "score_pptx_case", "score_xlsx_formula_case",
+           "xlsx_formula_items"]
 
 KEY_FIELDS = ("sheet", "cell")
+PPTX_KEY_FIELDS = ("slide", "kind", "key")
 
 
 def score_items(
@@ -110,6 +119,52 @@ def score_xlsx_formula_case(gold: dict[str, Any], workbook: str | Path) -> dict[
     }
 
 
+def pptx_items(capture: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flatten a ``pptx_diagram_capture`` result into scorer items.
+
+    A slide whose part is missing has no lists and gives no items. A series
+    without a cached name is named ``series <index>``; a point without a cached
+    category is named ``point <position>``.
+    """
+    items: list[dict[str, Any]] = []
+    for slide in capture["slides"]:
+        number = str(slide["number"])
+        for connector in slide.get("connectors", []):
+            ends = [connector.get(end) for end in ("start", "end")]
+            names = [end.get("shape_name") if isinstance(end, dict) else None for end in ends]
+            value = None if None in names else f"{names[0]} -> {names[1]}"
+            items.append({"slide": number, "kind": "connector", "key": connector["name"], "value": value})
+        for chart in slide.get("charts", []):
+            for series in chart.get("series", []):
+                label = series["name_cache"][0] if series["name_cache"] else f"series {series['index']}"
+                categories = series["categories_cache"]
+                for position, value in enumerate(series["values_cache"]):
+                    category = categories[position] if position < len(categories) else f"point {position}"
+                    items.append({"slide": number, "kind": "chart",
+                                  "key": f"{chart['name']}/{label}/{category}", "value": value})
+        notes = slide.get("notes") or {}
+        for position, text in enumerate(notes.get("paragraphs", []), start=1):
+            items.append({"slide": number, "kind": "notes", "key": str(position), "value": text})
+    return items
+
+
+def score_pptx_case(gold: dict[str, Any], deck: str | Path) -> dict[str, Any]:
+    """Run the pptx diagram, chart and notes lane on ``deck`` and score it against ``gold``."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from pptx_diagram_capture import LANE, capture_pptx
+
+    if gold.get("lane") != LANE:
+        raise ValueError(f"gold case lane {gold.get('lane')!r} is not {LANE!r}")
+    capture = capture_pptx(deck)
+    result = score_items(gold["items"], pptx_items(capture), PPTX_KEY_FIELDS)
+    return {
+        "case_id": gold.get("case_id"),
+        "lane": LANE,
+        "deck_sha256": capture["source"]["sha256"],
+        **result,
+    }
+
+
 def _index(
     items: list[dict[str, Any]], key_fields: tuple[str, ...], side: str
 ) -> dict[tuple[str, ...], str | None]:
@@ -135,10 +190,16 @@ def _rate(numerator: int, denominator: int, name: str, reason: str, notes: dict[
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--gold", required=True, help="gold case JSON with an items list")
-    parser.add_argument("--xlsx", required=True, help="workbook to run the xlsx formula lane on")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--xlsx", help="workbook to run the xlsx formula lane on")
+    source.add_argument("--pptx", help="deck to run the pptx diagram, chart and notes lane on")
     args = parser.parse_args(argv)
     gold = json.loads(Path(args.gold).read_text(encoding="utf-8"))
-    json.dump(score_xlsx_formula_case(gold, args.xlsx), sys.stdout, indent=2)
+    if args.xlsx:
+        result = score_xlsx_formula_case(gold, args.xlsx)
+    else:
+        result = score_pptx_case(gold, args.pptx)
+    json.dump(result, sys.stdout, indent=2)
     sys.stdout.write("\n")
     return 0
 

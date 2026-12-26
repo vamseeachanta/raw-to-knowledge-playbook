@@ -160,8 +160,14 @@ metadata:
   formulas written by hand in `expected.json`. The xlsx formula lane scores
   precision 1.000 and recall 0.714 (5 of 7) on it: the two shared-formula
   followers are the measured loss. `python3 -m unittest tests.test_gold_set_score`
-  pins the scorer and that result. Gold cases for the other lanes, and cases
-  drawn from cleared real documents, are not yet built.
+  pins the scorer and that result. The second gold case,
+  `gold/pptx-diagram-synthetic-01/`, is a synthetic two-slide deck built
+  byte-for-byte by `build_deck.py`, scored with `--pptx <deck>`: two connectors,
+  three chart points and two notes paragraphs, written by hand in
+  `expected.json`. The pptx diagram, chart and notes lane scores precision
+  1.000 and recall 0.857 (6 of 7) on it: the connector drawn up to a box but not
+  glued to it is the measured loss. Gold cases for the docx, pdf and msg lanes,
+  and cases drawn from cleared real documents, are not yet built.
 - CSV/delimited ACE wave-2 fixtures pass
   `uv run python scripts/validate_ace_wave2_spreadsheet_csv.py` and carry a
   convention sidecar before numeric engineering data is considered usable.

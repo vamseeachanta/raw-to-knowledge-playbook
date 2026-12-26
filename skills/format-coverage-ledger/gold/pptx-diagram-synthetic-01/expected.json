@@ -1,0 +1,15 @@
+{
+  "case_id": "pptx-diagram-synthetic-01",
+  "lane": "pptx-diagram-chart-notes",
+  "source": "synthetic deck written by build_deck.py in this folder",
+  "method": "Expected values written by hand from the deck construction, not from the lane output. A connector's value is 'start box -> end box' as a reader sees the line on the slide; Flow 2 is drawn from Separator up to the Export Pump box, so a reader takes it as Separator -> Export Pump although its end is not glued. Chart points are keyed 'chart/series/category' with the cached value as published. Notes paragraphs are numbered from 1, runs joined.",
+  "items": [
+    {"slide": "1", "kind": "connector", "key": "Flow 1", "value": "Wellhead -> Separator"},
+    {"slide": "1", "kind": "connector", "key": "Flow 2", "value": "Separator -> Export Pump"},
+    {"slide": "1", "kind": "notes", "key": "1", "value": "Flow runs left to right."},
+    {"slide": "1", "kind": "notes", "key": "2", "value": "The pump line is drawn, not glued."},
+    {"slide": "2", "kind": "chart", "key": "Rates/Oil rate/Jan", "value": "120"},
+    {"slide": "2", "kind": "chart", "key": "Rates/Oil rate/Feb", "value": "135"},
+    {"slide": "2", "kind": "chart", "key": "Rates/Oil rate/Mar", "value": "128"}
+  ]
+}
