@@ -345,7 +345,7 @@ class DocxGoldCaseTest(unittest.TestCase):
 
 
 class PdfGoldCaseTest(unittest.TestCase):
-    def test_synthetic_case_scores_glyph_id_loss(self) -> None:
+    def test_synthetic_case_scores_unmapped_font_loss(self) -> None:
         gold = json.loads((PDF_GOLD_DIR / "expected.json").read_text(encoding="utf-8"))
         with TemporaryDirectory() as tmp:
             pdf = build_pdf(Path(tmp) / "case.pdf")
@@ -353,9 +353,9 @@ class PdfGoldCaseTest(unittest.TestCase):
         # Seven lines over two pages. The lane joins TJ pieces, reads -300 as a
         # word space and -20 as kerning, decodes WinAnsi and a ToUnicode CMap,
         # and reads the FlateDecode page, so every value it states is correct.
-        # Page 2 line 2 is drawn in a composite font with no ToUnicode CMap: its
-        # codes are glyph ids, so the lane abstains where a reader reads
-        # "Signed off": recall 6/7.
+        # Page 2 line 2 is drawn in a Type 3 font whose glyphs the file draws as
+        # T, I, L and E, with no ToUnicode CMap, so the lane abstains where a
+        # reader reads "TILE": recall 6/7.
         self.assertEqual(result["expected_count"], 7)
         self.assertEqual(result["matched"], 6)
         self.assertEqual(result["precision"], 1.0)

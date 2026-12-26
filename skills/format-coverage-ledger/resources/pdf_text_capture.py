@@ -13,8 +13,9 @@ Method
 Nothing here is inferred from rendering: every value is read from the file's
 objects (ISO 32000-1:2008, the PDF 1.7 specification, clause numbers only).
 
-- Objects: every ``N G obj ... endobj`` in the file body is parsed (7.3); a
-  later definition of the same object number replaces an earlier one, as an
+- Objects: each ``N G obj ... endobj`` is parsed in file order (7.3), and a
+  stream payload or string is skipped, so document text cannot pose as an
+  object; a later definition of the same object number replaces an earlier one, as an
   incremental update does. A stream's length is its ``/Length`` entry, direct
   or by reference (7.3.8). Objects inside compressed object streams
   (``/Type /ObjStm``, 7.5.7) are not read; a file that needs them is refused.
@@ -30,13 +31,16 @@ objects (ISO 32000-1:2008, the PDF 1.7 specification, clause numbers only).
   less (thousandths of text space) is read as a word space; other numbers are
   kerning and give nothing. Lines are numbered from 1 per page in content
   order, not in reading order on the page.
+- Font state: ``Tf`` selects the font; ``q`` saves it and ``Q`` restores it
+  with the rest of the graphics state (8.4.2, 9.3.1).
 - Decoding: a font with a ``/ToUnicode`` CMap is decoded through its
-  ``bfchar`` and ``bfrange`` entries (9.10.3). A simple font without one, with
-  ``/WinAnsiEncoding`` or no ``/Encoding``, is decoded as Windows-1252 (the
-  standard 14 fonts' StandardEncoding differs from it only outside printable
-  ASCII). A composite font (``/Type0``) without ``/ToUnicode``, or any code
-  the CMap does not map, gives the line's text ``None`` (not established):
-  glyph ids are not characters.
+  ``bfchar`` and ``bfrange`` entries (9.10.3). A simple font without one that
+  is not Type 3, with ``/WinAnsiEncoding`` or no ``/Encoding``, is decoded as
+  Windows-1252 (the standard 14 fonts' StandardEncoding differs from it only
+  outside printable ASCII). Any other font without ``/ToUnicode`` (a composite
+  font, a Type 3 font, ``/MacRomanEncoding``, a ``/Differences`` encoding), or
+  any code the CMap does not map, gives the line's text ``None`` (not
+  established): codes are not characters until a mapping says so.
 
 Provenance: the result carries the file sha256 and, when a corpus root is
 given, the corpus-relative path. No absolute host path is ever emitted.
@@ -74,10 +78,10 @@ CAPTURED = (
 
 KNOWN_LOSS = (
     "images, figures and scanned regions (no OCR or vision pass)",
-    "text of a composite font without a ToUnicode CMap (not established)",
+    "text of a font without a ToUnicode CMap other than a WinAnsi or unspecified simple font (not established)",
     "reading order on the page (lines are in content-stream order)",
     "text in form XObjects, annotations and form fields",
-    "Differences arrays and font-specific built-in encodings",
+    "MacRoman, Differences and font-specific built-in encodings without ToUnicode (not established)",
     "objects in compressed object streams (file refused)",
     "content streams with filters other than FlateDecode (page not established)",
 )
@@ -156,31 +160,43 @@ def capture_pdf(path: str | Path, corpus_root: str | Path | None = None) -> dict
 # --- object layer ---------------------------------------------------------------------------------
 
 def _objects(data: bytes) -> dict[int, Any]:
+    """Parse objects in file order; stream payloads and strings are skipped, never searched."""
     objects: dict[int, Any] = {}
-    pending: list[tuple[int, dict, int]] = []
-    for match in _OBJ_RE.finditer(data):
+    pending: list[tuple[int, dict, int, int]] = []
+    position = 0
+    while True:
+        match = _OBJ_RE.search(data, position)
+        if match is None:
+            break
         number = int(match.group(1))
         lexer = _Lexer(data, match.end())
         try:
             value = lexer.value()
         except ValueError:
+            position = match.end()
             continue
+        position = lexer.i
         if isinstance(value, dict):
-            position = lexer.skip_space()
-            if data.startswith(b"stream", position):
-                start = position + len(b"stream")
+            after = lexer.skip_space()
+            if data.startswith(b"stream", after):
+                start = after + len(b"stream")
                 if data.startswith(b"\r\n", start):
                     start += 2
                 elif data[start:start + 1] in (b"\n", b"\r"):
                     start += 1
-                pending.append((number, value, start))
+                length = value.get("Length")
+                if not isinstance(length, int) or isinstance(length, bool) or length < 0:
+                    end = data.find(b"endstream", start)
+                    length = (len(data) if end < 0 else end) - start
+                pending.append((number, value, start, length))
+                end_obj = data.find(b"endobj", start + length)
+                position = len(data) if end_obj < 0 else end_obj + len(b"endobj")
                 continue
         objects[number] = value
-    for number, dictionary, start in pending:
-        length = _get(objects, dictionary.get("Length"))
-        if not isinstance(length, int) or length < 0:
-            end = data.find(b"endstream", start)
-            length = max(end - start, 0)
+    for number, dictionary, start, length in pending:
+        declared = _get(objects, dictionary.get("Length"))
+        if isinstance(declared, int) and not isinstance(declared, bool) and declared >= 0:
+            length = declared
         objects[number] = (dictionary, data[start:start + length])
     return objects
 
@@ -260,6 +276,11 @@ def _page(objects, page, resources, number, counts) -> dict[str, Any]:
 class _Font:
     def __init__(self, objects, font: dict) -> None:
         self.composite = font.get("Subtype") == "Type0"
+        encoding = _get(objects, font.get("Encoding"))
+        # Windows-1252 is used only for a non-Type3 simple font whose encoding is
+        # WinAnsiEncoding or unspecified; any other encoding is not read.
+        self.cp1252 = (not self.composite and font.get("Subtype") != "Type3"
+                       and (encoding is None or encoding == "WinAnsiEncoding"))
         self.cmap: dict[bytes, str] | None = None
         self.code_lengths: set[int] = set()
         cmap_bytes = _stream_bytes(objects, font.get("ToUnicode")) if "ToUnicode" in font else None
@@ -281,7 +302,7 @@ class _Font:
                 else:
                     return None
             return "".join(out)
-        if self.composite:
+        if not self.cp1252:
             return None
         return raw.decode("cp1252", errors="replace")
 
@@ -324,6 +345,7 @@ def _text_lines(content: bytes, fonts: dict[str, _Font]) -> list[str | None]:
     font: _Font | None = None
     operands: list[Any] = []
     y: float | None = None
+    saved_fonts: list[_Font | None] = []
 
     def new_line() -> list[str | None]:
         lines.append([])
@@ -346,7 +368,12 @@ def _text_lines(content: bytes, fonts: dict[str, _Font]) -> list[str | None]:
         if not isinstance(token, _Op):
             operands.append(token)
             continue
-        if token == "BT":
+        if token == "q":
+            saved_fonts.append(font)
+        elif token == "Q":
+            if saved_fonts:
+                font = saved_fonts.pop()
+        elif token == "BT":
             current, y = None, None
         elif token == "Tf" and len(operands) >= 2:
             font = fonts.get(operands[-2]) if isinstance(operands[-2], _Name) else None

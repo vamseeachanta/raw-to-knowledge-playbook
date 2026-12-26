@@ -23,7 +23,8 @@ from pdf_text_capture import KNOWN_LOSS, LANE, capture_pdf  # noqa: E402
 FONT = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
 
 
-def write_pdf(path: Path, content: bytes, *, filter_name: bytes | None = None, font: bytes = FONT) -> Path:
+def write_pdf(path: Path, content: bytes, *, filter_name: bytes | None = None, font: bytes = FONT,
+              extra_font: bytes = FONT) -> Path:
     payload = content
     extra = b""
     if filter_name == b"FlateDecode":
@@ -32,10 +33,11 @@ def write_pdf(path: Path, content: bytes, *, filter_name: bytes | None = None, f
         extra = b" /Filter /" + filter_name
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>",
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>",
         b"<< /Length " + str(len(payload)).encode() + extra + b" >>\nstream\n" + payload + b"\nendstream",
         font,
+        extra_font,
     ]
     body = bytearray(b"%PDF-1.4\n")
     for number, obj in enumerate(objects, start=1):
@@ -120,6 +122,26 @@ class PdfTextCaptureTest(unittest.TestCase):
                                        check=True, capture_output=True, text=True)
         self.assertEqual(json.loads(completed.stdout)["pages"][0]["lines"][0]["text"], "x")
         self.assertNotIn(tmp, completed.stdout)
+
+    def test_q_and_Q_restore_the_selected_font(self) -> None:
+        content = b"BT /F1 10 Tf (a) Tj ET q BT /F2 10 Tf (b) Tj ET Q BT (c) Tj ET"
+        with TemporaryDirectory() as tmp:
+            path = write_pdf(Path(tmp) / "a.pdf", content, extra_font=b"<< /Type /Font /Subtype /Type0 /BaseFont /X /Encoding /Identity-H >>")
+            self.assertEqual(lines(path), ["a", None, "c"])
+
+    def test_text_that_looks_like_an_object_does_not_replace_one(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = write_pdf(Path(tmp) / "a.pdf", b"BT /F1 10 Tf (Example: 1 0 obj 42 endobj) Tj ET")
+            self.assertEqual(lines(path), ["Example: 1 0 obj 42 endobj"])
+
+    def test_unsupported_simple_encodings_abstain(self) -> None:
+        for font in (b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /MacRomanEncoding >>",
+                     b"<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding "
+                     b"<< /Differences [1 /g1] >> >>",
+                     b"<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] >>"):
+            with self.subTest(font=font), TemporaryDirectory() as tmp:
+                self.assertEqual(lines(write_pdf(Path(tmp) / "a.pdf", b"BT /F1 10 Tf (caf\\216) Tj ET", font=font)),
+                                 [None])
 
 
 if __name__ == "__main__":
